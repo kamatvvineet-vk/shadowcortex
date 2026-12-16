@@ -1,0 +1,7 @@
+crewai[anthropic]>=1.0
+openinference-instrumentation-crewai>=0.1
+openinference-instrumentation-anthropic>=0.1.20,<0.1.30  # newer releases need anthropic>=1.8; crewai[anthropic] installs 0.73
+opentelemetry-sdk>=1.30
+opentelemetry-exporter-otlp-proto-http>=1.30
+python-dotenv>=1.0
+wrapt<2  # instrumentor 0.1.2x uses the wrapt 1.x API

@@ -1,0 +1,1470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm Cortex</title>
+<style>
+:root{
+  --bg:#05070c;--panel:#0b0f17;--panel2:#111723;--line:#1b2332;--text:#d6deeb;--muted:#7a869a;
+  --accent:#7cc4ff;--gold:#f5c451;--red:#ff3b3b;--magenta:#ff4fd8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr) auto;height:100vh}
+#stage{position:relative;overflow:hidden;touch-action:none;grid-row:1;grid-column:1}
+#cv{position:relative;z-index:1;display:block;width:100%;height:100%;cursor:grab}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud,.zoom,.legend,#tip,#toast{z-index:2}
+#cv.drag{cursor:grabbing}
+footer{grid-row:2;grid-column:1;display:flex;flex-direction:column;gap:6px;padding:8px 14px 10px;border-top:1px solid var(--line);background:var(--panel)}
+#strip{width:100%;height:36px;display:block;cursor:pointer;border-radius:4px;background:#080b12}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);overflow:auto;min-height:0}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:64vh auto auto;height:auto}
+  aside{grid-row:3;grid-column:1;border-left:0;border-top:1px solid var(--line)}
+  footer{grid-row:2}
+}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#2d3a52}
+.btn.primary{background:#14304d;border-color:#22507e;color:#cfe8ff}
+.btn.on{background:#2a2410;border-color:#6b5520;color:var(--gold)}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px}
+#time{font-variant-numeric:tabular-nums;color:var(--muted)}
+.spacer{flex:1}
+
+.hud{position:absolute;left:16px;top:12px;pointer-events:none;max-width:calc(100% - 140px)}
+.hud h1{margin:0;font-size:15px;letter-spacing:.08em;text-transform:uppercase;font-weight:650}
+.hud .sub{color:var(--muted);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.hud .sub b{color:var(--text);font-weight:600}
+.hud .sub .bad{color:#ff7b86}
+.zoom{position:absolute;right:12px;top:12px;display:flex;gap:4px}
+.zoom .btn{padding:3px 9px}
+.legend{position:absolute;left:16px;bottom:10px;display:flex;flex-wrap:wrap;gap:3px 12px;max-width:calc(100% - 32px);font-size:11px;color:var(--muted);pointer-events:none}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--k);margin-right:5px;box-shadow:0 0 6px var(--k)}
+.legend span.line::before{border-radius:1px;height:3px;width:12px;vertical-align:2px}
+#tip{position:absolute;pointer-events:none;background:rgba(10,14,22,.92);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;display:none;white-space:nowrap}
+#toast{position:absolute;left:50%;top:58px;transform:translateX(-50%);background:rgba(60,8,12,.92);border:1px solid #7a1d26;color:#ffc2c8;border-radius:8px;padding:7px 12px;font-size:12px;display:none;max-width:calc(100% - 32px)}
+
+details.sec{border-bottom:1px solid var(--line)}
+details.sec>summary{padding:10px 14px;cursor:pointer;list-style:none;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;gap:8px;align-items:center}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:"▸";transition:transform .15s}
+details.sec[open]>summary::before{transform:rotate(90deg)}
+details.sec>summary .count{margin-left:auto;color:var(--text);letter-spacing:0;font-variant-numeric:tabular-nums}
+.body{padding:0 14px 12px}
+.hint{color:var(--muted);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+label.chk{display:flex;gap:5px;align-items:center;color:var(--muted);cursor:pointer}
+
+#insp .name{font-size:15px;font-weight:650}
+#insp .desc{color:var(--muted);margin:2px 0 8px}
+#insp .desc a{color:var(--accent);cursor:pointer;text-decoration:underline dotted}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-variant-numeric:tabular-nums;margin-bottom:10px}
+.stats div span{display:block;color:var(--muted);font-size:11px}
+.status{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:2px;border:1px solid}
+.st-alive{color:#9ef01a;border-color:#3b5e10}
+.st-retired{color:#94a3b8;border-color:#334155}
+.st-runaway{color:#ff6b78;border-color:#7a1d26;background:rgba(80,10,15,.5)}
+.st-seizure{color:#ff8be6;border-color:#7a1d6a;background:rgba(80,10,70,.4)}
+.st-stalled{color:#cbd5e1;border-color:#4b5563;background:#1f2937}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:var(--panel2);border:0;border-right:1px solid var(--line);padding:5px 9px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#14304d;color:#cfe8ff}
+#hlinfo{margin-top:8px}
+.why{margin-top:8px;color:#ff9aa4;font-size:12px}
+
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{padding:8px 6px;border-bottom:1px solid #141a26;cursor:pointer;border-radius:4px}
+ul.list li:hover{background:#101622}
+ul.list li.on{background:#1a1a10;outline:1px solid #4a3f1c}
+.badge{display:inline-block;min-width:20px;text-align:center;font-weight:700;font-size:11px;border-radius:4px;padding:0 5px;margin-right:6px;background:#2a2410;color:var(--gold);border:1px solid #6b5520}
+.skill{display:inline-block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#9ef01a;border:1px solid #3b5e10;border-radius:4px;padding:0 5px;margin-left:6px}
+.meta{color:var(--muted);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.seq{margin-top:6px;font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#b8c2d3;white-space:normal}
+.atype{display:inline-block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:0 5px;margin-right:6px;border:1px solid}
+.atype.runaway{color:#ff6b78;border-color:#7a1d26}
+.atype.seizure{color:#ff8be6;border-color:#7a1d6a}
+.atype.stalled{color:#cbd5e1;border-color:#4b5563}
+.atype.duplicate{color:#ffb35c;border-color:#7a4a12}
+.st-duplicate{color:#ffb35c;border-color:#7a4a12;background:rgba(80,45,10,.4)}
+#cmp table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+#cmp th,#cmp td{text-align:left;padding:4px 6px;border-bottom:1px solid #141a26;vertical-align:top}
+#cmp th{color:var(--muted);font-weight:500}
+#cmp tr:first-child th{color:var(--text);font-weight:600}
+#cmp td.cur{background:#0f1a28}
+.res{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;color:#5eead4}
+.hud .perf{color:#64748b;font-size:11px;margin-top:2px;font-variant-numeric:tabular-nums}
+.var{margin-top:6px;font-size:11px;color:var(--muted)}
+.var .plus{color:#9ef01a}.var .minus{color:#ff9aa4}
+.dots{display:inline-flex;gap:3px;vertical-align:1px;margin-right:6px}
+.dots i{width:7px;height:7px;border-radius:2px;background:#1b2332;display:inline-block}
+.dots i.on{background:var(--gold)}
+.dots i.me{outline:1px solid #cfe8ff;outline-offset:1px}
+.tag{display:inline-block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border-radius:4px;padding:0 5px;margin-left:6px;border:1px solid}
+.tag.every{color:#9ef01a;border-color:#3b5e10}.tag.some{color:var(--gold);border-color:#6b5520}.tag.one{color:var(--muted);border-color:#334155}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="cv"></canvas>
+    <div class="hud"><h1>Swarm Cortex</h1><div class="sub" id="stats"></div><div class="perf" id="perf"></div></div>
+    <div class="zoom"><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zfit" title="Fit (F)">Fit</button></div>
+    <div id="toast"></div>
+    <div id="tip"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <footer>
+    <canvas id="strip" title="Agents alive (blue), message rate (green), anomalies (red). Click or drag to seek."></canvas>
+    <div class="ctl">
+      <button class="btn primary" id="play" title="Play / pause (space)">Pause</button>
+      <span id="time">0.0s</span>
+      <select id="speed" aria-label="Playback speed">
+        <option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option>
+      </select>
+      <div class="seg" id="arch" title="Swarm architecture"><button data-arch="orch" class="on">Orchestrated</button><button data-arch="leaderless">Leaderless</button></div>
+      <select id="size" aria-label="Swarm size"><option value="1000" selected>1,000 agents</option><option value="2500">2,500 agents</option><option value="5000">5,000 agents</option></select>
+      <select id="rend" aria-label="Renderer" title="Renderer"><option value="gl" selected>WebGL</option><option value="2d">Canvas 2D</option></select>
+      <span class="spacer"></span>
+      <button class="btn on" id="habits" title="Show habit pathways (H)">Habits</button>
+      <label class="chk"><input type="checkbox" id="fail" checked> Failures</label>
+      <button class="btn" id="regen">New swarm</button>
+      <button class="btn" id="export">Export log</button>
+    </div>
+  </footer>
+
+  <aside>
+    <details class="sec" open id="inspSec"><summary>Inspector</summary><div class="body" id="insp"></div></details>
+    <details class="sec" open><summary>Habits <span class="count" id="habCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px">Recurring patterns mined from the raw log. The detector doesn't know which templates the simulation used.</div>
+        <div class="row" style="margin-bottom:6px"><span class="hint">Match</span><div class="seg" id="fuzz"><button data-f="0">Exact</button><button data-f="1" class="on">Similar</button></div>
+        <span class="hint" id="fuzzHint"></span></div><ul class="list" id="habList"></ul></div></details>
+    <details class="sec" open><summary>Habits across runs <span class="count" id="libCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px" id="libHint"></div><ul class="list" id="libList"></ul></div></details>
+    <details class="sec" open><summary>Anomalies <span class="count" id="anCount"></span></summary>
+      <div class="body"><ul class="list" id="anList"></ul></div></details>
+    <details class="sec" open><summary>Compare architectures</summary><div class="body" id="cmp"></div></details>
+    <details class="sec"><summary>Redundant reads <span class="count" id="resCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px">Same file, re-read by different agents who don't share memory.</div><ul class="list" id="resList"></ul></div></details>
+  </aside>
+</div>
+
+<script>
+'use strict';
+// =====================================================================
+// @pure-start  — generator + analyzers (no DOM; testable under node)
+// =====================================================================
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const TEAMS = ['Auth', 'Billing', 'Search', 'Infra', 'Frontend', 'Data', 'Docs', 'QA'];
+const RES = ['src/auth/session.ts', 'docs/api.md', 'src/db/schema.sql', 'README.md', 'src/core/config.ts', 'package.json',
+  'src/api/routes.ts', 'docs/architecture.md', 'src/utils/http.ts', 'tests/fixtures.json', 'src/billing/invoice.ts',
+  'src/search/index.ts', 'infra/deploy.yaml', 'src/ui/App.tsx', 'src/data/etl.py', 'CONTRIBUTING.md',
+  'src/core/errors.ts', 'src/auth/oauth.ts', 'docs/style-guide.md', 'src/core/logger.ts'];
+const pairKey = (a, b) => a < b ? a * 65536 + b : b * 65536 + a;
+
+// Shared building blocks for any architecture: spawn/join, messages, reads, and the episode templates
+// (the "habits" the miner should rediscover without being told about them).
+function makeKit(R, agents, ev) {
+  const rnd = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1));
+  const pickRes = () => RES[Math.min(RES.length - 1, Math.floor(Math.pow(R(), 2.4) * RES.length))];
+  const spawn = (p, role, team, t, extra) => {
+    const id = agents.length;
+    agents.push({id, role, team, parent: p, born: Math.round(t), depth: p < 0 ? 0 : agents[p].depth + 1, ...extra});
+    ev.push(p >= 0 ? {t: Math.round(t), k: 'spawn', a: p, b: id} : {t: Math.round(t), k: 'join', a: id});
+    return id;
+  };
+  const msg = (t, a, b, kind, tok, extra) => ev.push({t: Math.round(t), k: 'msg', a, b, kind, tok: Math.round(tok), ...extra});
+  const read = (t, a) => ev.push({t: Math.round(t), k: 'read', a, res: pickRes(), tok: Math.round(rnd(1500, 6000))});
+  const retire = (t, a) => ev.push({t: Math.round(t), k: 'retire', a});
+  function review(L, c, team, opt = {}) {
+    const C = spawn(L, 'coder', team, c += rnd(80, 180)), V = spawn(L, 'reviewer', team, c += rnd(80, 180));
+    const T = opt.noTester ? -1 : spawn(L, 'tester', team, c += rnd(80, 180));
+    msg(c += rnd(200, 350), L, C, 'delegate', rnd(300, 800));
+    read(c += rnd(300, 500), C);
+    if (R() < 0.15) read(c += rnd(200, 400), C); // natural variation: sometimes a second file
+    msg(c += rnd(600, 1000), C, V, 'review', rnd(1500, 3500));
+    msg(c += rnd(500, 800), V, C, 'challenge', rnd(400, 1200));
+    if (R() < 0.25) { msg(c += rnd(400, 700), C, V, 'fix', rnd(800, 2000)); msg(c += rnd(400, 700), V, C, 'challenge', rnd(300, 900)); } // an extra round
+    if (opt.seizure) for (let i = 0; i < 30; i++) { msg(c += rnd(90, 150), C, V, 'fix', rnd(300, 900)); msg(c += rnd(90, 150), V, C, 'challenge', rnd(200, 600)); }
+    msg(c += rnd(500, 800), C, V, 'fix', rnd(800, 2000));
+    msg(c += rnd(400, 650), V, L, 'report', rnd(300, 700));
+    if (T >= 0) { msg(c += rnd(200, 350), C, T, 'delegate', rnd(300, 800)); msg(c += rnd(600, 900), T, L, 'report', rnd(400, 900)); }
+    for (const x of [C, V, T]) if (x >= 0) retire(c + rnd(150, 350), x);
+    return c + 400;
+  }
+  function research(L, c, team, opt = {}) {
+    const n = opt.n || 4, rs = [];
+    for (let i = 0; i < n; i++) rs.push(spawn(L, 'researcher', team, c += rnd(60, 130)));
+    const S = spawn(L, 'synthesizer', team, c += rnd(60, 130));
+    for (const r of rs) msg(c += rnd(120, 200), L, r, 'delegate', rnd(200, 500));
+    for (const r of rs) { read(c += rnd(250, 400), r); if (R() < 0.12) read(c += rnd(150, 300), r); }
+    rs.forEach((r, i) => { if (!(opt.stall && i === n - 1)) msg(c += rnd(300, 480), r, S, 'report', rnd(600, 1600)); });
+    msg(c += rnd(500, 850), S, L, 'report', rnd(800, 1800));
+    rs.forEach((r, i) => { if (!(opt.stall && i === n - 1)) retire(c + rnd(150, 350), r); });
+    retire(c + rnd(150, 350), S);
+    return c + 400;
+  }
+  function verify(L, c, team) {
+    const Wk = spawn(L, 'worker', team, c += rnd(80, 180)), F = spawn(L, 'verifier', team, c += rnd(80, 180));
+    msg(c += rnd(200, 350), L, Wk, 'delegate', rnd(300, 800));
+    read(c += rnd(300, 500), Wk);
+    msg(c += rnd(500, 900), Wk, F, 'claim', rnd(800, 2000));
+    if (R() > 0.2) { msg(c += rnd(400, 700), F, Wk, 'challenge', rnd(300, 900)); msg(c += rnd(400, 700), Wk, F, 'fix', rnd(600, 1500)); } // sometimes accepted first time
+    msg(c += rnd(400, 650), F, L, 'report', rnd(300, 700));
+    msg(c += rnd(150, 300), Wk, L, 'report', rnd(300, 700));
+    retire(c + rnd(150, 350), Wk); retire(c + rnd(150, 350), F);
+    return c + 400;
+  }
+  function pair(L, c, team) { // pair programming: a habit only some swarms develop
+    const D = spawn(L, 'driver', team, c += rnd(80, 180)), Nv = spawn(L, 'navigator', team, c += rnd(80, 180));
+    msg(c += rnd(200, 350), L, D, 'delegate', rnd(300, 800));
+    read(c += rnd(300, 500), D);
+    for (let k = ri(2, 3); k > 0; k--) { msg(c += rnd(400, 700), D, Nv, 'claim', rnd(500, 1400)); msg(c += rnd(300, 600), Nv, D, 'query', rnd(200, 700)); }
+    msg(c += rnd(400, 650), D, L, 'report', rnd(400, 1000));
+    retire(c + rnd(150, 350), D); retire(c + rnd(150, 350), Nv);
+    return c + 400;
+  }
+  // one episode of work. st = {stalls, pair}: pair is a per-swarm trait, so only some runs show that habit
+  function episode(L, c, team, st) {
+    const r = R();
+    if (st.pair && r < 0.15) return pair(L, c, team);
+    if (r < 0.5) return review(L, c, team, {noTester: R() < 0.12});
+    if (r < 0.83) { const stall = st.stalls < 4 && R() < 0.07; if (stall) st.stalls++; return research(L, c, team, {n: R() < 0.12 ? 3 : 4, stall}); }
+    return verify(L, c, team);
+  }
+  function tumor(L, c, team) { // a worker that recursively spawns workers and never reports
+    const X = spawn(L, 'worker', team, c += 150); msg(c += 120, L, X, 'delegate', rnd(300, 800));
+    const grow = (p, t, d) => {
+      for (let j = 0; j < 2; j++) {
+        const tt = t + rnd(220, 520) * (j + 1) * 0.7, k = spawn(p, 'worker', team, tt);
+        msg(tt + 40, p, k, 'delegate', rnd(200, 600));
+        if (d < 5) grow(k, tt + 60, d + 1);
+      }
+    };
+    grow(X, c, 1);
+    return c + 1800;
+  }
+  return {rnd, ri, spawn, msg, read, retire, review, research, verify, pair, episode, tumor};
+}
+
+function generate(seed, opts = {}) {
+  return opts.arch === 'leaderless' ? generateLeaderless(seed, opts) : generateOrchestrated(seed, opts);
+}
+
+// Architecture 1: orchestrator → team leads → sub-leads → workers.
+function generateOrchestrated(seed, {failures = true, target = 1000} = {}) {
+  const R = mulberry(seed), agents = [], ev = [], K = makeKit(R, agents, ev), {rnd, ri} = K;
+  const RESERVE = failures ? 15 : 0, budgetLeft = () => target - RESERVE - agents.length;
+  const root = K.spawn(-1, 'orchestrator', -1, 0), leads = [], queue = [];
+  TEAMS.forEach((_, ti) => {
+    const born = 300 + ti * 650 + rnd(0, 200), tl = K.spawn(root, 'lead', ti, born);
+    K.msg(born + 30, root, tl, 'delegate', rnd(600, 1400));
+    queue.push({id: tl, t: born + 60, depth: 1, team: ti, parent: root, nKids: ri(2, 3)});
+  });
+  let tumorDone = !failures, seizureDone = !failures;
+  const st = {stalls: failures ? 0 : 99, pair: mulberry(seed * 7 + 3)() < 0.4};
+  const runLead = q => {
+    const {id: L, depth, team, parent} = q; let c = q.t;
+    K.msg(c += rnd(100, 200), L, parent, 'plan', rnd(300, 900));
+    const spawnChild = t => {
+      if (budgetLeft() < 40 || depth >= 4) return;
+      const k = K.spawn(L, 'lead', team, t); K.msg(t + 40, L, k, 'delegate', rnd(500, 1200));
+      queue.push({id: k, t: t + 80, depth: depth + 1, team, parent: L});
+    };
+    for (let i = 0; i < (q.nKids || 0); i++) spawnChild(c += rnd(150, 400));
+    const eps = ri(2, 4);
+    for (let i = 0; i < eps && budgetLeft() > 6; i++) {
+      c += rnd(300, 900);
+      if (!tumorDone && team === 3 && depth === 2 && i === 1) { tumorDone = true; c = K.tumor(L, c, team); continue; }
+      if (!seizureDone && team === 6 && depth === 2 && i === 1) { seizureDone = true; c = K.review(L, c, team, {seizure: true}); }
+      else c = K.episode(L, c, team, st);
+      K.msg(c += rnd(100, 250), L, parent, 'report', rnd(500, 1500));
+      if (R() < [0, 0.55, 0.45, 0.3, 0][depth]) spawnChild(c + rnd(200, 600));
+    }
+    leads.push({id: L, end: c, depth, team});
+  };
+  while (queue.length) runLead(queue.shift());
+  let guard = 0;
+  while (budgetLeft() > 10 && guard++ < target) { // top up: earliest-finishing leads take on more work
+    const cand = leads.filter(l => l.depth < 4).sort((a, b) => a.end - b.end);
+    const p = cand[Math.floor(R() * Math.max(1, cand.length / 3))];
+    const t = p.end + rnd(300, 1500), k = K.spawn(p.id, 'lead', p.team, t);
+    K.msg(t + 40, p.id, k, 'delegate', rnd(500, 1200)); p.end = t + 600;
+    queue.push({id: k, t: t + 80, depth: p.depth + 1, team: p.team, parent: p.id});
+    while (queue.length) runLead(queue.shift());
+  }
+  const endWork = ev.reduce((m, e) => Math.max(m, e.t), 0), L2 = leads.map(l => l.id);
+  for (let i = 0; i < target * 0.7; i++) { // cross-lobe chatter between leads
+    const a = L2[Math.floor(R() * L2.length)], b = L2[Math.floor(R() * L2.length)];
+    if (a === b || (agents[a].team === agents[b].team && R() < 0.5)) continue;
+    const t0 = Math.max(agents[a].born, agents[b].born) + 300, t = t0 + R() * Math.max(0, endWork - t0);
+    K.msg(t, a, b, 'query', rnd(200, 700)); K.msg(t + rnd(300, 700), b, a, 'reply', rnd(400, 1500));
+  }
+  const endT = endWork + 2500;
+  for (const l of leads) K.retire(endT - rnd(300, 1500), l.id);
+  K.retire(endT, root);
+  ev.sort((a, b) => a.t - b.t);
+  return {arch: 'orch', agents, events: ev, endT, groups: TEAMS.map(n => n + ' lobe')};
+}
+
+// Architecture 2: leaderless. Founders join a shared pool, pull tasks from a blackboard,
+// talk peer-to-peer (preferential attachment, so hubs emerge), post findings, recruit helpers.
+function generateLeaderless(seed, {failures = true, target = 1000} = {}) {
+  const R = mulberry(seed ^ 0x5bd1e995), agents = [], ev = [], K = makeKit(R, agents, ev), {rnd, ri} = K;
+  const [BT, BF, BD, BQ] = ['tasks', 'findings', 'decisions', 'questions'].map(n => K.spawn(-1, 'board', -2, 0, {name: n}));
+  const FOUNDERS = 12, RESERVE = failures ? 15 : 0, budgetLeft = () => target - RESERVE - agents.length;
+  const peers = [], ends = [], peerEnd = new Map(), takes = [], queue = [];
+  let nextTask = 1, dups = failures ? 0 : 99, tumorDone = !failures, seizureDone = !failures;
+  const st = {stalls: failures ? 0 : 99, pair: mulberry(seed * 7 + 3)() < 0.4};
+  const alive = (id, t) => agents[id].born < t && !(peerEnd.has(id) && peerEnd.get(id) < t);
+  const pickPeer = (t, self) => { // 80%: proportional to current degree (rich get richer); 20%: uniform
+    for (let k = 0; k < 8; k++) {
+      const c = R() < 0.8 && ends.length ? ends[Math.floor(R() * ends.length)] : peers[Math.floor(R() * peers.length)];
+      if (c !== self && alive(c, t)) { ends.push(c, self); return c; }
+    }
+    return -1;
+  };
+  const pickTask = (t, self) => { // with nobody arbitrating, two peers occasionally grab the same task
+    if (dups < 5 && R() < 0.06) {
+      const near = takes.filter(x => x.P !== self && Math.abs(x.t - t) < 1500);
+      if (near.length) { dups++; return near[Math.floor(R() * near.length)].task; }
+    }
+    return nextTask++;
+  };
+  const addPeer = (parent, team, t) => {
+    const id = K.spawn(parent, 'peer', team, t); peers.push(id); ends.push(id);
+    if (parent >= 0) K.msg(t + 40, parent, id, 'delegate', rnd(300, 900));
+    queue.push({id, t: t + 80});
+  };
+  for (let i = 0; i < FOUNDERS; i++) addPeer(-1, i, 200 + i * 280 + rnd(0, 150));
+  const runPeer = ({id: P, t}) => {
+    let c = t; const team = agents[P].team, n = ri(3, 6);
+    for (let i = 0; i < n && budgetLeft() > 6; i++) {
+      c += rnd(200, 700);
+      K.msg(c, BT, P, 'consult', rnd(200, 600));
+      const task = pickTask(c, P); takes.push({t: c, task, P});
+      K.msg(c += rnd(80, 150), P, BT, 'take', rnd(50, 150), {task});
+      if (R() < 0.6) K.msg(c += rnd(100, 250), BF, P, 'consult', rnd(800, 2500));
+      if (R() < 0.7) { const q = pickPeer(c, P); if (q >= 0) { K.msg(c += rnd(100, 200), P, q, 'query', rnd(200, 700)); K.msg(c += rnd(300, 600), q, P, 'reply', rnd(400, 1500)); } }
+      c += rnd(200, 500);
+      if (!seizureDone && i === 2 && peers.length > 40) {
+        const q = pickPeer(c, P);
+        if (q >= 0) { seizureDone = true; for (let j = 0; j < 30; j++) { K.msg(c += rnd(90, 150), P, q, 'challenge', rnd(200, 600)); K.msg(c += rnd(90, 150), q, P, 'fix', rnd(300, 900)); } }
+      }
+      if (!tumorDone && i === 1 && peers.length > 30) { tumorDone = true; c = K.tumor(P, c, team); continue; }
+      c = K.episode(P, c, team, st);
+      K.msg(c += rnd(100, 250), P, BF, 'post', rnd(600, 2000));
+      if (R() < 0.25) K.msg(c += rnd(100, 200), P, BD, 'post', rnd(300, 900));
+      if (R() < 0.2) {
+        K.msg(c += rnd(100, 200), P, BQ, 'post', rnd(200, 600));
+        const q = pickPeer(c + 800, P);
+        if (q >= 0) { const t1 = c + rnd(600, 1200); K.msg(t1, BQ, q, 'consult', rnd(200, 600)); K.msg(t1 + rnd(500, 900), q, P, 'reply', rnd(400, 1200)); }
+      }
+      if (R() < 0.45 && budgetLeft() > 40) addPeer(P, team, c + rnd(100, 400));
+    }
+    c += rnd(200, 600); K.retire(c, P); peerEnd.set(P, c);
+  };
+  while (queue.length) runPeer(queue.shift());
+  let guard = 0, horizon = ev.reduce((m, e) => Math.max(m, e.t), 0);
+  while (budgetLeft() > 10 && guard++ < target) { // new agents keep joining the pool
+    addPeer(-1, Math.floor(R() * FOUNDERS), rnd(2000, Math.max(3000, horizon * 0.7)));
+    while (queue.length) runPeer(queue.shift());
+  }
+  const endT = ev.reduce((m, e) => Math.max(m, e.t), 0) + 2500;
+  ev.sort((a, b) => a.t - b.t);
+  return {arch: 'leaderless', agents, events: ev, endT, groups: 'ABCDEFGHIJKL'.split('').map(l => 'lineage ' + l)};
+}
+
+// Normalised edit distance between two step sequences (0 = identical, 1 = nothing in common).
+// `cap` lets callers bail out early once the distance can't beat their current best.
+function seqDist(a, b, cap = 1) {
+  const n = a.length, m = b.length, L = Math.max(n, m); if (!L) return 0;
+  if (Math.abs(n - m) / L > cap) return 1;
+  let prev = new Uint16Array(m + 1), cur = new Uint16Array(m + 1);
+  for (let j = 0; j <= m; j++) prev[j] = j;
+  for (let i = 1; i <= n; i++) {
+    cur[0] = i; let rowMin = i;
+    for (let j = 1; j <= m; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < rowMin) rowMin = cur[j]; }
+    if (rowMin / L > cap) return 1;
+    [prev, cur] = [cur, prev];
+  }
+  return prev[m] / L;
+}
+// What a variant adds / drops relative to the main form (multiset difference, enough for a readable summary).
+function seqDiff(base, v) {
+  const c = new Map(); base.forEach(t => c.set(t, (c.get(t) || 0) + 1)); const plus = [];
+  for (const t of v) { const k = c.get(t) || 0; if (k > 0) c.set(t, k - 1); else plus.push(t); }
+  const minus = []; for (const [t, k] of c) for (let i = 0; i < k; i++) minus.push(t);
+  return {plus, minus};
+}
+const rle = seq => { const out = []; for (const x of seq) { const l = out[out.length - 1]; if (l && l.s === x) l.n++; else out.push({s: x, n: 1}); } return out.map(r => r.n > 1 ? `${r.s} ×${r.n}` : r.s); };
+
+// Cross-run habit library. runs = [{seed, motifs}]; a habit from one run joins a library entry when any of
+// its exact forms is within `fuzz` of any form already in the entry. Tells habits every swarm forms apart
+// from habits only some swarms form.
+function mineLibrary(runs, {fuzz = 0.3} = {}) {
+  const lib = [];
+  runs.forEach((r, ri) => r.motifs.forEach(m => {
+    let best = null, bd = Infinity;
+    for (const e of lib) for (const a of e.sigs.slice(0, 12)) for (const b of m.sigs.slice(0, 6)) { const d = seqDist(a, b, bd); if (d < bd) { bd = d; best = e; } }
+    if (!best || bd > fuzz) lib.push(best = {name: m.name, steps: m.steps, sigs: [], runs: new Map(), total: 0, tok: 0, cur: null});
+    best.sigs.push(...m.sigs); best.runs.set(ri, (best.runs.get(ri) || 0) + m.insts.length);
+    best.total += m.insts.length; best.tok += m.avgTok * m.insts.length;
+    if (ri === 0 && best.cur == null) best.cur = m.id;
+  }));
+  return lib.map(e => ({...e, nRuns: e.runs.size, share: e.runs.size / runs.length, avgTok: e.tok / e.total}))
+    .sort((a, b) => b.nRuns - a.nRuns || b.total - a.total);
+}
+
+// Detectors + habit miner. Input: agents + raw log only.
+function analyze(agents, events, endT, {fuzz = 0.3} = {}) {
+  const N = agents.length, anomalies = [], lbl = i => agents[i].name ? 'blackboard:' + agents[i].name : `${agents[i].role} #${i}`;
+  const kids = Array.from({length: N}, () => []);
+  for (const a of agents) if (a.parent >= 0) kids[a.parent].push(a.id);
+  const subtree = r => { const out = [], st = [r]; while (st.length) { const x = st.pop(); out.push(x); for (const k of kids[x]) st.push(k); } return out; };
+
+  // 1) runaway spawning: a connected chain of agents that spawn but have never produced output
+  // 2) seizure: one pair exchanging >= 12 messages inside 3 s
+  const productive = new Uint8Array(N), spawner = new Uint8Array(N), seenKids = Array.from({length: N}, () => []);
+  const flaggedTop = new Set(), inTumor = new Uint8Array(N), pairTimes = new Map(), pairFired = new Set();
+  for (const e of events) {
+    if (e.k === 'msg') {
+      if (e.kind !== 'delegate') productive[e.a] = 1;
+      const key = pairKey(e.a, e.b); let arr = pairTimes.get(key); if (!arr) pairTimes.set(key, arr = []);
+      arr.push(e.t); while (e.t - arr[0] > 3000) arr.shift();
+      if (arr.length >= 12 && !pairFired.has(key)) {
+        pairFired.add(key);
+        anomalies.push({t: e.t + 200, k: 'anom', type: 'seizure', focus: e.a, nodes: [e.a, e.b],
+          text: `${lbl(e.a)} ↔ ${lbl(e.b)} fired ${arr.length} messages in 3s without converging`});
+      }
+    } else if (e.k === 'spawn') {
+      spawner[e.a] = 1; seenKids[e.a].push(e.b);
+      if (productive[e.a]) continue;
+      let top = e.a;
+      while (agents[top].parent >= 0 && spawner[agents[top].parent] && !productive[agents[top].parent]) top = agents[top].parent;
+      if (flaggedTop.has(top)) continue;
+      let size = 0; const st = [top];
+      while (st.length) { const x = st.pop(); if (spawner[x] && !productive[x]) { size++; for (const k of seenKids[x]) st.push(k); } }
+      if (size >= 12) {
+        flaggedTop.add(top); const nodes = subtree(top); nodes.forEach(n => inTumor[n] = 1);
+        anomalies.push({t: e.t + 200, k: 'anom', type: 'runaway', focus: top, nodes,
+          text: `${lbl(top)} grew a chain of ${size} agents that spawn but never report`});
+      }
+    }
+  }
+  // 3) stalled: a leaf that received work, then went silent and never retired
+  const lastAct = new Float64Array(N).fill(-1), gotWork = new Uint8Array(N), retired = new Uint8Array(N);
+  for (const e of events) {
+    if (e.k === 'msg') { lastAct[e.a] = e.t; if (e.kind === 'delegate') { gotWork[e.b] = 1; lastAct[e.b] = Math.max(lastAct[e.b], e.t); } }
+    else if (e.k === 'read') lastAct[e.a] = e.t;
+    else if (e.k === 'retire') retired[e.a] = 1;
+  }
+  for (let i = 0; i < N; i++)
+    if (!kids[i].length && gotWork[i] && !retired[i] && !inTumor[i] && lastAct[i] + 12000 <= endT)
+      anomalies.push({t: lastAct[i] + 12000, k: 'anom', type: 'stalled', focus: i, nodes: [i],
+        text: `${lbl(i)} received work, went silent and never reported`});
+  // 4) duplicate work: the same task taken by two different agents (only possible without an arbiter)
+  const taken = new Map();
+  for (const e of events) if (e.k === 'msg' && e.kind === 'take') {
+    const prev = taken.get(e.task);
+    if (prev == null) taken.set(e.task, e.a);
+    else if (prev !== e.a) anomalies.push({t: e.t + 200, k: 'anom', type: 'duplicate', focus: e.a, nodes: [prev, e.a],
+      text: `task #${e.task} taken by both ${lbl(prev)} and ${lbl(e.a)}. Nobody arbitrates, so the work is done twice`});
+  }
+  anomalies.sort((a, b) => a.t - b.t);
+
+  // 5) habit mining: canonical signature of every "episode" (a parent + leaf children with overlapping lifetimes)
+  const flagged = new Uint8Array(N); anomalies.forEach(a => { if (a.type !== 'duplicate') a.nodes.forEach(n => flagged[n] = 1); });
+  const evIdx = Array.from({length: N}, () => []);
+  events.forEach((e, i) => { evIdx[e.a].push(i); if (e.b != null) evIdx[e.b].push(i); });
+  const lastAny = new Float64Array(N);
+  for (let i = 0; i < N; i++) { for (let j = evIdx[i].length - 1; j >= 0; j--) { const e = events[evIdx[i][j]]; if (e.k !== 'retire') { lastAny[i] = e.t; break; } } }
+  const instances = [], bySig = new Map();
+  const makeInst = (P, g) => {
+    if (flagged[P] || g.some(k => flagged[k])) return;
+    const lab = new Map([[P, 'P']]); g.forEach((k, i) => lab.set(k, 'c' + i));
+    const idxs = new Set(); for (const k of g) for (const i of evIdx[k]) idxs.add(i);
+    const steps = [...idxs].sort((x, y) => x - y).map(i => events[i])
+      .filter(e => e.k === 'read' ? lab.has(e.a) : e.k === 'msg' && lab.has(e.a) && lab.has(e.b));
+    if (steps.length < 3) return;
+    const sig = g.map(k => agents[k].role).join(',') + '|' +
+      steps.map(e => e.k === 'read' ? lab.get(e.a) + ':read' : lab.get(e.a) + '>' + lab.get(e.b) + ':' + e.kind).join(' ');
+    const roleOf = x => x === P ? 'parent' : agents[x].role; // role-labelled steps: comparable across episodes and runs
+    const toks = steps.map(e => e.k === 'read' ? roleOf(e.a) + ' read' : roleOf(e.a) + '→' + roleOf(e.b) + ' ' + e.kind);
+    const pairs = new Set(steps.filter(e => e.k === 'msg').map(e => pairKey(e.a, e.b)));
+    g.forEach(k => pairs.add(pairKey(P, k)));
+    const inst = {sig, toks, P, members: g, t0: agents[g[0]].born, t1: Math.max(...g.map(k => lastAny[k])),
+      tok: steps.reduce((s, e) => s + e.tok, 0), pairs: [...pairs]};
+    instances.push(inst);
+    if (!bySig.has(sig)) bySig.set(sig, []); bySig.get(sig).push(inst);
+  };
+  for (let P = 0; P < N; P++) {
+    const leaf = kids[P].filter(k => !kids[k].length).sort((x, y) => agents[x].born - agents[y].born);
+    let g = [], gEnd = -Infinity;
+    for (const k of leaf) {
+      if (g.length && agents[k].born > gEnd) { makeInst(P, g); g = []; gEnd = -Infinity; }
+      g.push(k); gEnd = Math.max(gEnd, lastAny[k]);
+    }
+    if (g.length) makeInst(P, g);
+  }
+  // Group exact signatures into habits. fuzz = 0: exact only. fuzz > 0: a signature joins the habit holding its
+  // nearest variant if the normalised edit distance between their step sequences is <= fuzz (single linkage).
+  const clusters = [];
+  for (const insts of [...bySig.values()].sort((a, b) => b.length - a.length)) {
+    const v = {toks: insts[0].toks, insts}; let best = null, bd = Infinity;
+    if (fuzz > 0) for (const c of clusters) for (const w of c.variants) { const d = seqDist(v.toks, w.toks, bd); if (d < bd) { bd = d; best = c; } }
+    if (best && bd <= fuzz) best.variants.push(v); else clusters.push({variants: [v]});
+  }
+  const motifs = clusters.map(c => ({c, n: c.variants.reduce((s, v) => s + v.insts.length, 0)})).filter(x => x.n >= 5)
+    .sort((a, b) => b.n - a.n).map(({c}, i) => {
+      const med = c.variants[0], counts = {}; // medoid = the most common exact form
+      med.insts[0].members.forEach(k => counts[agents[k].role] = (counts[agents[k].role] || 0) + 1);
+      const name = Object.entries(counts).map(([r, n]) => n > 1 ? `${n}× ${r}` : r).join(' + ');
+      const insts = c.variants.flatMap(v => v.insts).sort((a, b) => a.t1 - b.t1);
+      insts.forEach(x => x.motif = i);
+      let sim = 0; const variants = c.variants.map(v => { const d = seqDist(v.toks, med.toks); sim += (1 - d) * v.insts.length; return {n: v.insts.length, d, diff: seqDiff(med.toks, v.toks)}; });
+      return {id: i, letter: String.fromCharCode(65 + i), name, seq: med.toks, steps: rle(med.toks), insts, variants, sigs: c.variants.map(v => v.toks),
+        sim: sim / insts.length, avgTok: insts.reduce((s, x) => s + x.tok, 0) / insts.length};
+    });
+  return {events: events.concat(anomalies).sort((a, b) => a.t - b.t), anomalies, motifs, instances, kids};
+}
+// @pure-end
+// =====================================================================
+
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const PULSE = 650, TAU = 7000, STEP = 420, ACT_TAU = 1500;
+const SK = {rx: 560, ry: 420};
+const TEAM_COL = ['#7cc4ff', '#5eead4', '#b48cff', '#ffb454', '#ff8fab', '#9ef01a', '#f9e27d', '#38bdf8', '#fca5a5', '#a3e635', '#f472b6', '#c084fc'];
+const KIND_COL = {delegate: '#7cc4ff', plan: '#e2e8f0', report: '#9ef01a', review: '#b48cff', fix: '#c4b5fd',
+  challenge: '#ffb454', claim: '#f9e27d', query: '#5eead4', reply: '#2dd4bf', take: '#fb923c', consult: '#cbd5e1', post: '#fde68a'};
+const HL_COL = {back: '#7dd3fc', fwd: '#fbbf24', lineage: '#c4b5fd', nbr: '#e2e8f0', path: '#a3e635', motif: '#f5c451', res: '#5eead4'};
+const ANOM = {runaway: 1, seizure: 2, stalled: 3, duplicate: 4};
+const ANOM_COL = {runaway: '#ff3b3b', seizure: '#ff4fd8', stalled: '#9ca3af', duplicate: '#ff9f1c'};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmtT = t => (Math.max(0, t) / 1000).toFixed(1) + 's';
+const fmtTok = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+const spriteCache = {};
+function sprite(col) {
+  if (spriteCache[col]) return spriteCache[col];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(0.25, rgba(col, 0.45)); gr.addColorStop(1, rgba(col, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return spriteCache[col] = c;
+}
+const agentLbl = i => G.agents[i].name ? 'blackboard:' + G.agents[i].name : `${G.agents[i].role} #${i}`;
+const teamName = i => { const t = G.agents[i].team; return t === -2 ? 'Blackboard' : t === -1 ? 'Core' : G.groups[t]; };
+const colorOf = i => { const t = G.agents[i].team; return t === -2 ? '#e2e8f0' : t < 0 ? '#ffffff' : TEAM_COL[t]; };
+
+// ---------------- model ----------------
+let G = null, S = null, seed = 7, arch = 'orch', size = 1000, fuzzOn = true;
+const FUZZ = () => fuzzOn ? 0.3 : 0, LIB_RUNS = 8;
+let X, Y, VX, VY, hasPos;
+let now = 0, playing = true, speed = 2, showHabits = true;
+let sel = null, mode = 'back', hops = 4, pathTo = null, focusMotif = null, focusRes = null, hl = null, hlAt = -1, hlKey = '';
+
+function load(newSeed) {
+  seed = newSeed;
+  const k = Math.sqrt(size / 1000); SK.rx = 560 * k; SK.ry = 420 * k; regrid(); refit(); // same density at any size
+  const g = generate(seed, {failures: $('#fail').checked, arch, target: size});
+  G = g; reanalyze();
+  const N = G.agents.length;
+  G.inMsg = Array.from({length: N}, () => []); G.outMsg = Array.from({length: N}, () => []);
+  G.events.forEach((e, i) => { if (e.k === 'msg') { G.inMsg[e.b].push(i); G.outMsg[e.a].push(i); } });
+  let alive = 0, peak = 0; G.peakT = 0;
+  for (const e of G.events) { if (e.k === 'spawn' || (e.k === 'join' && G.agents[e.a].role !== 'board')) alive++; else if (e.k === 'retire') alive--; if (alive > peak) { peak = alive; G.peakT = e.t; } }
+  G.nAgents = G.agents.filter(a => a.role !== 'board').length;
+  G.anchors = TEAMS.map((_, i) => { const ang = -Math.PI / 2 + i / TEAMS.length * Math.PI * 2; return {x: Math.cos(ang) * SK.rx * 0.7, y: Math.sin(ang) * SK.ry * 0.7}; });
+  X = new Float32Array(N); Y = new Float32Array(N); VX = new Float32Array(N); VY = new Float32Array(N); hasPos = new Uint8Array(N);
+  sel = pathTo = focusMotif = focusRes = null; hl = null; hlKey = '';
+  now = 0; playing = true; syncPlay();
+  S = newState(); seek(0); buildStrip(); panelKey = {};
+  $('#fail').title = `seed ${seed}`;
+  document.querySelectorAll('#arch [data-arch]').forEach(b => b.classList.toggle('on', b.dataset.arch === arch));
+  renderLegend(); renderCompare(); startLibrary();
+}
+// (re)run detectors + habit miner on the current log; the Exact/Similar toggle only changes this step
+function reanalyze() {
+  const a = analyze(G.agents, G.events.filter(e => e.k !== 'anom'), G.endT, {fuzz: FUZZ()});
+  Object.assign(G, a);
+  G.instByAgent = new Map();
+  for (const m of G.motifs) for (const inst of m.insts) for (const id of [inst.P, ...inst.members]) {
+    if (!G.instByAgent.has(id)) G.instByAgent.set(id, []); G.instByAgent.get(id).push(inst);
+  }
+  if (focusMotif != null && focusMotif >= G.motifs.length) focusMotif = null;
+}
+// Cross-run library: simulate LIB_RUNS-1 more swarms with the same settings (different seeds), one per
+// timer tick so the UI stays responsive, then merge their habits. Results are cached per setting.
+const libCache = new Map(); let libJob = 0, LIB = null, libDone = 0;
+const libSeeds = () => Array.from({length: LIB_RUNS - 1}, (_, i) => (seed + 1 + i * 7919) >>> 0);
+function startLibrary() {
+  const job = ++libJob, fail = $('#fail').checked, fz = FUZZ(), runs = [{seed, motifs: G.motifs}], seeds = libSeeds();
+  LIB = null; libDone = 1; panelKey.lib = '';
+  const step = () => {
+    if (job !== libJob) return;
+    if (runs.length < LIB_RUNS) {
+      const sd = seeds[runs.length - 1], key = [arch, fail, size, fz, sd].join('|');
+      let motifs = libCache.get(key);
+      if (!motifs) { const g = generate(sd, {failures: fail, arch, target: size}); motifs = analyze(g.agents, g.events, g.endT, {fuzz: fz}).motifs.map(({name, steps, sigs, insts, avgTok}) => ({name, steps, sigs, insts: {length: insts.length}, avgTok})); libCache.set(key, motifs); }
+      runs.push({seed: sd, motifs}); libDone = runs.length; panelKey.lib = '';
+      setTimeout(step, 0); return;
+    }
+    LIB = mineLibrary(runs, {fuzz: fz}); panelKey.lib = ''; panelKey.hab = '';
+  };
+  setTimeout(step, 30);
+}
+function newState() {
+  const N = G.agents.length;
+  const s = {idx: 0, t: 0, born: new Uint8Array(N), retired: new Uint8Array(N), anom: new Uint8Array(N), why: [],
+    act: new Float32Array(N), actT: new Float32Array(N), sent: new Uint32Array(N), recv: new Uint32Array(N), tok: new Float64Array(N),
+    edges: new Map(), recent: [], spawns: [], res: new Map(), totalTok: 0, nBorn: 0, nRetired: 0, anoms: [], quiet: false,
+    deg: new Uint16Array(N), maxDeg: 1, traffic: new Uint32Array(N), nMsg: 0, hub: -1};
+  return s;
+}
+function initPos(b, p) {
+  if (hasPos[b]) return; hasPos[b] = 1; VX[b] = VY[b] = 0;
+  const a = G.agents[b], ang = Math.random() * Math.PI * 2;
+  if (p < 0) {
+    if (a.role === 'orchestrator') { X[b] = Y[b] = 0; }
+    else if (a.role === 'board') { X[b] = Math.cos(ang) * 50; Y[b] = Math.sin(ang) * 50; }
+    else { const r = 0.55 + Math.random() * 0.35; X[b] = Math.cos(ang) * SK.rx * r; Y[b] = Math.sin(ang) * SK.ry * r; }
+  } else if (G.arch === 'orch' && p === 0) { const an = G.anchors[a.team], d = Math.hypot(an.x, an.y); X[b] = an.x / d * 40; Y[b] = an.y / d * 40; }
+  else { X[b] = X[p] + Math.cos(ang) * 5; Y[b] = Y[p] + Math.sin(ang) * 5; }
+}
+function bump(i, t) { S.act[i] = S.act[i] * Math.exp(-(t - S.actT[i]) / ACT_TAU) + 1; S.actT[i] = t; }
+function apply(e) {
+  switch (e.k) {
+    case 'join': S.born[e.a] = 1; if (G.agents[e.a].role !== 'board') S.nBorn++; initPos(e.a, -1); S.spawns.push({t: e.t, b: e.a}); break;
+    case 'spawn': S.born[e.b] = 1; S.nBorn++; initPos(e.b, e.a); S.spawns.push(e); bump(e.a, e.t); break;
+    case 'msg': {
+      S.sent[e.a]++; S.recv[e.b]++; S.tok[e.a] += e.tok; S.totalTok += e.tok;
+      const k = pairKey(e.a, e.b); let ed = S.edges.get(k);
+      if (!ed) {
+        S.edges.set(k, ed = {a: Math.min(e.a, e.b), b: Math.max(e.a, e.b), w: 0, tl: e.t, n: 0});
+        S.deg[e.a]++; S.deg[e.b]++; S.maxDeg = Math.max(S.maxDeg, S.deg[e.a], S.deg[e.b]);
+      }
+      S.nMsg++;
+      for (const x of [e.a, e.b]) { S.traffic[x]++; if (S.hub < 0 || S.traffic[x] > S.traffic[S.hub]) S.hub = x; }
+      ed.w = ed.w * Math.exp(-(e.t - ed.tl) / TAU) + e.tok; ed.tl = e.t; ed.n++;
+      bump(e.a, e.t); bump(e.b, e.t); S.recent.push(e); break;
+    }
+    case 'read': {
+      S.tok[e.a] += e.tok; S.totalTok += e.tok; bump(e.a, e.t);
+      let r = S.res.get(e.res); if (!r) S.res.set(e.res, r = {name: e.res, readers: new Set(), tok: 0, n: 0});
+      r.readers.add(e.a); r.tok += e.tok; r.n++; break;
+    }
+    case 'retire': S.retired[e.a] = 1; S.nRetired++; break;
+    case 'anom':
+      for (const n of e.nodes) if (!S.anom[n] || ANOM[e.type] < S.anom[n]) { S.anom[n] = ANOM[e.type]; S.why[n] = e; }
+      S.anoms.push(e);
+      if (!S.quiet) toast(e);
+      break;
+  }
+}
+function seek(t) {
+  t = Math.max(0, Math.min(t, G.endT));
+  if (t < S.t) { S = newState(); S.quiet = true; }
+  while (S.idx < G.events.length && G.events[S.idx].t <= t) apply(G.events[S.idx++]);
+  S.t = t; S.quiet = false;
+  if (S.recent.length) S.recent = S.recent.filter(e => t - e.t < PULSE);
+  if (S.spawns.length) S.spawns = S.spawns.filter(e => t - e.t < 700);
+}
+const actAt = i => S.act[i] * Math.exp(-(now - S.actT[i]) / ACT_TAU);
+
+// ---------------- layout (force simulation) ----------------
+const CELL = 20;
+let GX0, GY0, GW, GH, head;
+function regrid() { GX0 = SK.rx + 120; GY0 = SK.ry + 120; GW = Math.ceil(2 * GX0 / CELL); GH = Math.ceil(2 * GY0 / CELL); head = new Int32Array(GW * GH); }
+regrid();
+let nextArr = new Int32Array(0);
+function tick() {
+  const N = G.agents.length, A = G.agents;
+  if (nextArr.length < N) nextArr = new Int32Array(N);
+  head.fill(-1);
+  for (let i = 0; i < N; i++) {
+    if (!S.born[i]) continue;
+    const gx = Math.max(0, Math.min(GW - 1, ((X[i] + GX0) / CELL) | 0)), gy = Math.max(0, Math.min(GH - 1, ((Y[i] + GY0) / CELL) | 0));
+    const c = gy * GW + gx; nextArr[i] = head[c]; head[c] = i;
+  }
+  for (let i = 0; i < N; i++) {
+    if (!S.born[i]) continue;
+    const gx = Math.max(0, Math.min(GW - 1, ((X[i] + GX0) / CELL) | 0)), gy = Math.max(0, Math.min(GH - 1, ((Y[i] + GY0) / CELL) | 0));
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const cx = gx + ox, cy = gy + oy; if (cx < 0 || cy < 0 || cx >= GW || cy >= GH) continue;
+      for (let j = head[cy * GW + cx]; j >= 0; j = nextArr[j]) {
+        if (j <= i) continue;
+        const dx = X[i] - X[j], dy = Y[i] - Y[j], d2 = dx * dx + dy * dy;
+        if (d2 >= CELL * CELL) continue;
+        const d = Math.sqrt(d2) || 0.01, f = (CELL - d) / d * 0.045;
+        VX[i] += dx * f; VY[i] += dy * f; VX[j] -= dx * f; VY[j] -= dy * f;
+      }
+    }
+    const a = A[i], p = a.parent, orch = G.arch === 'orch';
+    if (p >= 0) {
+      const dx = X[i] - X[p], dy = Y[i] - Y[p], d = Math.hypot(dx, dy) || 0.01;
+      const L = a.role === 'lead' ? (a.depth === 1 ? 70 : 30) : a.role === 'peer' ? 45 : 11;
+      const f = (d - L) / d * (a.role === 'peer' ? 0.008 : 0.035);
+      VX[i] -= dx * f * 0.85; VY[i] -= dy * f * 0.85; if (p !== 0 || !orch) { VX[p] += dx * f * 0.15; VY[p] += dy * f * 0.15; }
+    }
+    if (orch) {
+      if (a.team >= 0) { const an = G.anchors[a.team], k = a.depth === 1 ? 0.01 : 0.0012; VX[i] += (an.x - X[i]) * k; VY[i] += (an.y - Y[i]) * k; }
+      else { VX[i] += -X[i] * 0.05; VY[i] += -Y[i] * 0.05; }
+    } else if (a.role === 'peer' || a.role === 'board') {
+      // nobody is placed at the centre: the more distinct partners a node has, the closer to the centre it sinks
+      const c = Math.sqrt(S.deg[i] / S.maxDeg), target = 0.9 - 0.85 * c, e0 = Math.hypot(X[i] / SK.rx, Y[i] / SK.ry) || 0.001;
+      const f = (target - e0) * 0.004 / e0; VX[i] += X[i] * f; VY[i] += Y[i] * f;
+    }
+    const e = (X[i] / SK.rx) ** 2 + (Y[i] / SK.ry) ** 2;
+    if (e > 1) { const f = (Math.sqrt(e) - 1) * 0.4; VX[i] -= X[i] * f * 0.05; VY[i] -= Y[i] * f * 0.05; }
+  }
+  if (G.arch !== 'orch') for (const e of S.edges.values()) { // traffic pulls partners together
+    const w = e.w * Math.exp(-(now - e.tl) / TAU); if (w < 300) continue;
+    const dx = X[e.b] - X[e.a], dy = Y[e.b] - Y[e.a], d = Math.hypot(dx, dy) || 0.01, f = (d - 50) / d * 0.0015 * Math.min(1, w / 4000);
+    VX[e.a] += dx * f; VY[e.a] += dy * f; VX[e.b] -= dx * f; VY[e.b] -= dy * f;
+  }
+  for (let i = 0; i < N; i++) {
+    if (!S.born[i]) continue;
+    VX[i] *= 0.8; VY[i] *= 0.8;
+    const v = Math.hypot(VX[i], VY[i]); if (v > 6) { VX[i] *= 6 / v; VY[i] *= 6 / v; }
+    X[i] += VX[i]; Y[i] += VY[i];
+  }
+}
+
+// ---------------- highlight / tracing ----------------
+function traceBack(x, tRef, maxD) {
+  const nodes = new Map([[x, 0]]), dl = new Map([[x, tRef]]), edges = new Map(); let frontier = [x];
+  for (let d = 0; d < maxD && frontier.length; d++) {
+    const next = [];
+    for (const a of frontier) {
+      const lim = dl.get(a);
+      const visit = (src, t, type) => {
+        const k = pairKey(src, a); if (!edges.has(k) && edges.size < 5000) edges.set(k, {from: src, to: a, d, type});
+        if (!nodes.has(src)) { nodes.set(src, d + 1); dl.set(src, t); next.push(src); }
+        else if (nodes.get(src) === d + 1 && dl.get(src) < t) dl.set(src, t);
+      };
+      for (const i of G.inMsg[a]) { const e = G.events[i]; if (e.t > lim) break; visit(e.a, e.t, 'msg'); }
+      const p = G.agents[a].parent; if (p >= 0 && G.agents[a].born <= lim) visit(p, G.agents[a].born, 'spawn');
+    }
+    frontier = next;
+  }
+  return {nodes, edges: [...edges.values()]};
+}
+function traceFwd(x, maxD) {
+  const nodes = new Map([[x, 0]]), st = new Map([[x, G.agents[x].born]]), edges = new Map(); let frontier = [x];
+  for (let d = 0; d < maxD && frontier.length; d++) {
+    const next = [];
+    for (const a of frontier) {
+      const t0 = st.get(a);
+      const visit = (dst, t) => {
+        const k = pairKey(a, dst); if (!edges.has(k) && edges.size < 5000) edges.set(k, {from: a, to: dst, d});
+        if (!nodes.has(dst)) { nodes.set(dst, d + 1); st.set(dst, t); next.push(dst); }
+      };
+      for (const i of G.outMsg[a]) { const e = G.events[i]; if (e.t > now) break; if (e.t >= t0) visit(e.b, e.t); }
+      for (const k of G.kids[a]) if (G.agents[k].born >= t0 && G.agents[k].born <= now) visit(k, G.agents[k].born);
+    }
+    frontier = next;
+  }
+  return {nodes, edges: [...edges.values()]};
+}
+function lineage(x) {
+  const nodes = new Map([[x, 0]]), edges = [];
+  for (let c = x, d = 1; G.agents[c].parent >= 0; c = G.agents[c].parent, d++) { const p = G.agents[c].parent; nodes.set(p, d); edges.push({from: p, to: c, d: d - 1}); }
+  const st = [[x, 0]];
+  while (st.length) { const [a, d] = st.pop(); for (const k of G.kids[a]) if (S.born[k]) { nodes.set(k, d + 1); edges.push({from: a, to: k, d}); st.push([k, d + 1]); } }
+  return {nodes, edges};
+}
+function adjacency() {
+  const adj = new Map(), add = (a, b) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(b); };
+  for (const e of S.edges.values()) { add(e.a, e.b); add(e.b, e.a); }
+  G.agents.forEach(a => { if (a.parent >= 0 && S.born[a.id]) { add(a.id, a.parent); add(a.parent, a.id); } });
+  return adj;
+}
+function neighbors(x) {
+  const nodes = new Map([[x, 0]]), edges = [];
+  for (const b of adjacency().get(x) || []) if (!nodes.has(b)) { nodes.set(b, 1); edges.push({from: x, to: b, d: 0}); }
+  return {nodes, edges};
+}
+function shortestPath(a, b) {
+  const adj = adjacency(), prev = new Map([[a, -1]]), q = [a];
+  for (let h = 0; h < q.length && !prev.has(b); h++) for (const n of adj.get(q[h]) || []) if (!prev.has(n)) { prev.set(n, q[h]); q.push(n); }
+  if (!prev.has(b)) return {nodes: new Map([[a, 0], [b, 0]]), edges: [], none: true};
+  const path = []; for (let c = b; c !== -1; c = prev.get(c)) path.unshift(c);
+  return {nodes: new Map(path.map((n, i) => [n, i])), edges: path.slice(1).map((n, i) => ({from: path[i], to: n, d: i}))};
+}
+function computeHL(force) {
+  let key, r, kind;
+  if (focusMotif != null) {
+    const m = G.motifs[focusMotif], nodes = new Map(), edges = [];
+    for (const inst of m.insts) { if (inst.t1 > now) break; nodes.set(inst.P, 0); inst.members.forEach(n => nodes.set(n, 0)); inst.pairs.forEach(k => edges.push({from: Math.floor(k / 65536), to: k % 65536, d: 0})); }
+    r = {nodes, edges}; kind = 'motif'; key = 'm' + focusMotif;
+  } else if (focusRes) {
+    const res = S.res.get(focusRes), nodes = new Map(); if (res) for (const n of res.readers) nodes.set(n, 0);
+    r = {nodes, edges: []}; kind = 'res'; key = 'r' + focusRes;
+  } else if (sel != null) {
+    if (pathTo != null) { r = shortestPath(sel, pathTo); kind = 'path'; }
+    else if (mode === 'back') r = traceBack(sel, now, hops);
+    else if (mode === 'fwd') r = traceFwd(sel, hops);
+    else if (mode === 'lineage') r = lineage(sel);
+    else r = neighbors(sel);
+    kind = kind || mode; key = [sel, mode, hops, pathTo].join('|');
+  } else { hl = null; hlKey = ''; return; }
+  const t0 = key === hlKey && !force ? hl.t0 : performance.now();
+  hl = {...r, kind, col: HL_COL[kind], t0}; hlKey = key; hlAt = now;
+}
+
+// ---------------- rendering ----------------
+let W = 0, H = 0, DPR = 1, cam = {x: 0, y: 0, s: 1}, fitS = 1, edgeThr = 200, autoCam = true;
+function refit() { const prevFit = fitS; fitS = Math.min(W / (SK.rx * 2 + 80), H / (SK.ry * 2 + 80)) || 1; if (cam.s === prevFit || cam.s === 1) cam.s = fitS; }
+function resize() {
+  const r = $('#stage').getBoundingClientRect(); DPR = Math.min(devicePixelRatio || 1, 2);
+  W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR;
+  if (glR) glR.resize(W * DPR, H * DPR);
+  refit();
+  if (G) buildStrip();
+}
+new ResizeObserver(resize).observe($('#stage'));
+const toWorld = (mx, my) => ({x: (mx - W / 2) / cam.s + cam.x, y: (my - H / 2) / cam.s + cam.y});
+
+function autoFrame(snap) {
+  if (!autoCam) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < G.agents.length; i++) if (S.born[i]) { if (X[i] < x0) x0 = X[i]; if (X[i] > x1) x1 = X[i]; if (Y[i] < y0) y0 = Y[i]; if (Y[i] > y1) y1 = Y[i]; }
+  if (x0 === Infinity) return; // nothing born yet
+  const bw = Math.max(260, x1 - x0), bh = Math.max(200, y1 - y0);
+  const ts = Math.min(W / (bw + 160), H / (bh + 150), fitS * 3), tx = (x0 + x1) / 2, ty = (y0 + y1) / 2;
+  const k = snap ? 1 : 0.04;
+  cam.s += (ts - cam.s) * k; cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
+}
+// ---------------- renderers ----------------
+// draw() describes the scene as layers of lines and blobs; a backend rasterises them. Both backends get the
+// identical scene, so switching between them is an apples-to-apples comparison.
+// blob shapes: 0 glow, 1 disc, 2 diamond, 3 ring (p = stroke width), 4 cortex backdrop
+const hexCache = new Map();
+const rgbOf = hex => { let c = hexCache.get(hex); if (!c) { const n = parseInt(hex.slice(1), 16); hexCache.set(hex, c = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]); } return c; };
+
+function Canvas2DBackend(ctx) {
+  const lines = new Map(), fills = new Map(), rings = new Map(); let add = false, lk = '', lb = null;
+  const flush = () => {
+    ctx.globalAlpha = 1;
+    for (const b of lines.values()) { ctx.lineWidth = b.w / cam.s; ctx.strokeStyle = b.style; ctx.stroke(b.p); }
+    for (const b of rings.values()) { ctx.lineWidth = b.w; ctx.strokeStyle = b.style; ctx.stroke(b.p); }
+    for (const b of fills.values()) { ctx.fillStyle = b.style; ctx.fill(b.p); }
+    lines.clear(); fills.clear(); rings.clear(); lk = ''; lb = null;
+  };
+  const batch = (m, key, style, w) => { let b = m.get(key); if (!b) m.set(key, b = {p: new Path2D(), style, w}); return b; };
+  return {
+    kind: '2d',
+    begin() {
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+      ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H);
+      ctx.setTransform(DPR * cam.s, 0, 0, DPR * cam.s, DPR * (W / 2 - cam.x * cam.s), DPR * (H / 2 - cam.y * cam.s));
+    },
+    layer(a) { flush(); add = a; ctx.globalCompositeOperation = a ? 'lighter' : 'source-over'; },
+    line(x0, y0, x1, y1, w, col, a) {
+      const key = col + a + '|' + w;
+      if (key !== lk) { lk = key; lb = batch(lines, key, rgba(col, a), w); }
+      lb.p.moveTo(x0, y0); lb.p.lineTo(x1, y1);
+    },
+    blob(x, y, rx, ry, shape, col, a, p) {
+      if (shape === 0) { ctx.globalAlpha = a; ctx.drawImage(sprite(col), x - rx, y - rx, rx * 2, rx * 2); ctx.globalAlpha = 1; }
+      else if (shape === 1) { const b = batch(fills, col + a, rgba(col, a)); b.p.moveTo(x + rx, y); b.p.arc(x, y, rx, 0, Math.PI * 2); }
+      else if (shape === 2) { const b = batch(fills, col + a, rgba(col, a)); b.p.moveTo(x, y - rx); b.p.lineTo(x + rx, y); b.p.lineTo(x, y + rx); b.p.lineTo(x - rx, y); b.p.closePath(); }
+      else if (shape === 3) { const b = batch(rings, col + a + '|' + p, rgba(col, a), p); b.p.moveTo(x + rx, y); b.p.arc(x, y, rx, 0, Math.PI * 2); }
+      else {
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g.addColorStop(0, 'rgba(40,70,120,0.16)'); g.addColorStop(0.7, 'rgba(30,50,90,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+    },
+    end() { flush(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; },
+    sync() { ctx.getImageData(0, 0, 1, 1); },
+  };
+}
+
+// WebGL2: every line and blob is one instance of a unit quad; the scene is uploaded once per frame and drawn
+// in a handful of instanced calls (one per layer and primitive type), with shader-side antialiasing.
+function GLBackend(canvas) {
+  const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance'});
+  if (!gl) return null;
+  const HDR = '#version 300 es\nprecision highp float;\nuniform vec3 cam; uniform vec2 view;\n';
+  const LINE_VS = HDR + `layout(location=0) in vec2 q; layout(location=1) in vec4 seg; layout(location=2) in vec4 col; layout(location=3) in float w;
+    out vec4 vCol; out float vAcross; out float vHalf;
+    void main() {
+      vec2 a = (seg.xy - cam.xy) * cam.z, b = (seg.zw - cam.xy) * cam.z, d = b - a;
+      float len = length(d); vec2 dir = len > 1e-4 ? d / len : vec2(1.0, 0.0), nrm = vec2(-dir.y, dir.x);
+      float ww = max(w, 1.0), hw = ww * 0.5 + 0.75;
+      vec2 p = mix(a, b, q.x) + nrm * q.y * hw;
+      gl_Position = vec4(p.x / view.x * 2.0, -p.y / view.y * 2.0, 0.0, 1.0);
+      vCol = vec4(col.rgb, col.a * min(w, 1.0)); vAcross = q.y * hw; vHalf = ww * 0.5;
+    }`;
+  const LINE_FS = HDR + `in vec4 vCol; in float vAcross; in float vHalf; out vec4 o;
+    void main() { o = vec4(vCol.rgb, vCol.a * clamp(vHalf + 0.5 - abs(vAcross), 0.0, 1.0)); }`;
+  const BLOB_VS = HDR + `layout(location=0) in vec2 q; layout(location=1) in vec4 geo; layout(location=2) in vec4 col; layout(location=3) in vec2 sp;
+    out vec2 vUV; out vec4 vCol; flat out int vShape; out float vP; out float vPx;
+    void main() {
+      vec2 c = (geo.xy - cam.xy) * cam.z, r = geo.zw * cam.z;
+      vec2 p = c + q * (r + 1.0);
+      gl_Position = vec4(p.x / view.x * 2.0, -p.y / view.y * 2.0, 0.0, 1.0);
+      vUV = q * (r + 1.0) / r; vCol = col; vShape = int(sp.x + 0.5); vPx = 1.0 / max(r.x, 1e-3); vP = sp.y / max(geo.z, 1e-6);
+    }`;
+  const BLOB_FS = HDR + `in vec2 vUV; in vec4 vCol; flat in int vShape; in float vP; in float vPx; out vec4 o;
+    void main() {
+      float d = length(vUV), a;
+      if (vShape == 0) a = d < 0.25 ? mix(1.0, 0.45, d / 0.25) : mix(0.45, 0.0, clamp((d - 0.25) / 0.75, 0.0, 1.0));
+      else if (vShape == 1) a = clamp((1.0 - d) / vPx + 0.5, 0.0, 1.0);
+      else if (vShape == 2) a = clamp((1.0 - abs(vUV.x) - abs(vUV.y)) / vPx + 0.5, 0.0, 1.0);
+      else if (vShape == 3) { float hw = max(vP * 0.5, vPx * 0.5); a = clamp((hw - abs(d - (1.0 - vP * 0.5))) / vPx + 0.5, 0.0, 1.0); }
+      else { a = d < 0.7 ? mix(0.16, 0.07, d / 0.7) : mix(0.07, 0.0, clamp((d - 0.7) / 0.3, 0.0, 1.0)); }
+      if (a <= 0.0) discard;
+      o = vec4(vCol.rgb, vCol.a * a);
+    }`;
+  const prog = (vs, fs) => {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+      gl.attachShader(p, sh);
+    }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return {p, cam: gl.getUniformLocation(p, 'cam'), view: gl.getUniformLocation(p, 'view')};
+  };
+  let PL, PB;
+  try { PL = prog(LINE_VS, LINE_FS); PB = prog(BLOB_VS, BLOB_FS); } catch (e) { console.warn('WebGL shader error, using Canvas 2D', e); return null; }
+  const mkVao = (corners, ibuf, layout, stride) => {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const qb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, qb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ibuf);
+    layout.forEach(([loc, n]) => { gl.enableVertexAttribArray(loc); gl.vertexAttribDivisor(loc, 1); });
+    gl.bindVertexArray(null);
+    return {vao, ibuf, layout, stride};
+  };
+  const LS = 9, BS = 10; // floats per instance
+  const lineBuf = gl.createBuffer(), blobBuf = gl.createBuffer();
+  const VL = mkVao([0, -1, 1, -1, 0, 1, 1, 1], lineBuf, [[1, 4, 0], [2, 4, 16], [3, 1, 32]], LS * 4);
+  const VB = mkVao([-1, -1, 1, -1, -1, 1, 1, 1], blobBuf, [[1, 4, 0], [2, 4, 16], [3, 2, 32]], BS * 4);
+  let LB = new Float32Array(LS * 8192), BB = new Float32Array(BS * 8192), nl = 0, nb = 0, add = false, cur = null;
+  const segs = [];
+  const seg = type => { if (!cur || cur.type !== type) segs.push(cur = {type, add, start: type ? nb : nl, n: 0}); cur.n++; };
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; setRenderer('2d'); });
+  return {
+    kind: 'gl', gl,
+    resize(w, h) { canvas.width = w; canvas.height = h; },
+    begin() { nl = nb = 0; segs.length = 0; cur = null; add = false; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); },
+    layer(a) { add = a; cur = null; },
+    line(x0, y0, x1, y1, w, col, a) {
+      if ((nl + 1) * LS > LB.length) { const n = new Float32Array(LB.length * 2); n.set(LB); LB = n; }
+      const c = rgbOf(col), o = nl * LS;
+      LB[o] = x0; LB[o + 1] = y0; LB[o + 2] = x1; LB[o + 3] = y1; LB[o + 4] = c[0]; LB[o + 5] = c[1]; LB[o + 6] = c[2]; LB[o + 7] = a; LB[o + 8] = w;
+      seg(0); nl++;
+    },
+    blob(x, y, rx, ry, shape, col, a, p = 0) {
+      if ((nb + 1) * BS > BB.length) { const n = new Float32Array(BB.length * 2); n.set(BB); BB = n; }
+      const c = rgbOf(col), o = nb * BS;
+      BB[o] = x; BB[o + 1] = y; BB[o + 2] = rx; BB[o + 3] = ry; BB[o + 4] = c[0]; BB[o + 5] = c[1]; BB[o + 6] = c[2]; BB[o + 7] = a; BB[o + 8] = shape; BB[o + 9] = p;
+      seg(1); nb++;
+    },
+    end() {
+      if (lost) return;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(5 / 255, 7 / 255, 12 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, LB.subarray(0, nl * LS), gl.STREAM_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, blobBuf); gl.bufferData(gl.ARRAY_BUFFER, BB.subarray(0, nb * BS), gl.STREAM_DRAW);
+      for (const P of [PL, PB]) { gl.useProgram(P.p); gl.uniform3f(P.cam, cam.x, cam.y, cam.s); gl.uniform2f(P.view, W, H); }
+      let lastProg = null;
+      for (const sg of segs) {
+        const P = sg.type ? PB : PL, V = sg.type ? VB : VL;
+        if (P !== lastProg) { gl.useProgram(P.p); gl.bindVertexArray(V.vao); gl.bindBuffer(gl.ARRAY_BUFFER, V.ibuf); lastProg = P; }
+        gl.blendFunc(gl.SRC_ALPHA, sg.add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+        const base = sg.start * V.stride;
+        for (const [loc, n, off] of V.layout) gl.vertexAttribPointer(loc, n, gl.FLOAT, false, V.stride, base + off);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sg.n);
+      }
+      gl.bindVertexArray(null);
+    },
+    sync() { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); },
+    stats: () => ({lines: nl, blobs: nb, calls: segs.length}),
+  };
+}
+const glR = GLBackend($('#gl')), cR = Canvas2DBackend(ctx);
+let rend = glR || cR;
+const EDGE_TARGET = {gl: 9000, '2d': 2500};
+function setRenderer(k) {
+  rend = k === 'gl' && glR ? glR : cR;
+  $('#gl').style.display = rend === glR ? 'block' : 'none';
+  $('#rend').value = rend.kind;
+}
+if (!glR) { const o = $('#rend option[value="gl"]'); o.disabled = true; o.textContent = 'WebGL (unavailable)'; }
+
+let edgesDrawn = 0;
+function draw() {
+  const N = G.agents.length, A = G.agents, s = cam.s, px = 1 / s, Tn = performance.now(), R = rend;
+  R.begin(); R.layer(false);
+  R.blob(0, 0, SK.rx * 1.15, SK.ry * 1.15, 4, '#28467a', 1); // cortex backdrop
+
+  const dim = hl ? 0.22 : 1;
+  // lineage (dendrites)
+  for (let i = 0; i < N; i++) { const p = A[i].parent; if (!S.born[i] || p < 0) continue; R.line(X[p], Y[p], X[i], Y[i], 0.7, TEAM_COL[Math.max(0, A[i].team)], 0.17 * dim); }
+
+  // synapses: width = decayed tokens. Adaptive threshold keeps a renderer-dependent number visible.
+  const BW = [[0.5, 0.14], [1.1, 0.24], [2, 0.36], [3.4, 0.5]], redA = (0.3 + 0.15 * Math.sin(Tn * 0.01)) * dim, thr = edgeThr;
+  let drawn = 0;
+  for (const e of S.edges.values()) {
+    const w = e.w * Math.exp(-(now - e.tl) / TAU); if (w < thr) continue;
+    drawn++;
+    if (S.anom[e.a] || S.anom[e.b]) { R.line(X[e.a], Y[e.a], X[e.b], Y[e.b], 1.2, '#ff3b3b', redA); continue; }
+    const b = w < thr * 4 ? 0 : w < thr * 16 ? 1 : w < thr * 48 ? 2 : 3;
+    R.line(X[e.a], Y[e.a], X[e.b], Y[e.b], BW[b][0], '#9cc7ff', BW[b][1] * dim);
+  }
+  const tgt = EDGE_TARGET[R.kind]; edgesDrawn = drawn;
+  edgeThr = drawn > tgt ? edgeThr * 1.08 : drawn < tgt * 0.6 ? Math.max(60, edgeThr * 0.95) : edgeThr;
+
+  // habit pathways ("myelin"): every completed instance of a mined motif
+  R.layer(true);
+  if (showHabits && !hl) {
+    for (const m of G.motifs) for (const inst of m.insts) { if (inst.t1 > now) break; for (const k of inst.pairs) { const a = Math.floor(k / 65536), b = k % 65536; R.line(X[a], Y[a], X[b], Y[b], 3.2, '#f5c451', 0.07); R.line(X[a], Y[a], X[b], Y[b], 0.8, '#f5c451', 0.4); } }
+  }
+  // impulses in flight
+  const pr = Math.max(6, 9 * px);
+  for (const e of S.recent) {
+    const p = (now - e.t) / PULSE; if (p < 0 || p >= 1) continue;
+    const x = X[e.a] + (X[e.b] - X[e.a]) * p, y = Y[e.a] + (Y[e.b] - Y[e.a]) * p, r = pr * (S.anom[e.a] ? 1.3 : 1);
+    R.blob(x, y, r, r, 0, S.anom[e.a] === 1 ? '#ff3b3b' : S.anom[e.a] === 2 ? '#ff4fd8' : KIND_COL[e.kind] || '#7cc4ff', 0.9 * dim);
+  }
+  // births
+  for (const e of S.spawns) {
+    const q = (now - e.t) / 700; if (q < 0 || q > 1) continue;
+    const r = 3 + q * 16; R.blob(X[e.b], Y[e.b], r, r, 3, colorOf(e.b), (1 - q) * 0.8 * dim, 1.2 * px);
+  }
+  // glows
+  const flick = 0.5 + 0.5 * Math.sin(Tn * 0.05), slow = 0.5 + 0.5 * Math.sin(Tn * 0.006);
+  for (let i = 0; i < N; i++) {
+    if (!S.born[i]) continue;
+    const an = S.anom[i], a = Math.min(actAt(i), 3);
+    if (!an && (S.retired[i] || a < 0.04)) continue;
+    let col = colorOf(i), al = 0.18 + a * 0.22, r = (A[i].role === 'lead' ? 13 : A[i].team < 0 ? 26 : 8) * (0.6 + a * 0.3);
+    if (an === 1) { col = '#ff3b3b'; al = 0.3 + slow * 0.4; r = 12; }
+    else if (an === 2) { col = '#ff4fd8'; al = 0.25 + flick * 0.7; r = 16; }
+    else if (an === 3) continue;
+    else if (an === 4) { col = ANOM_COL.duplicate; al = 0.35 + slow * 0.4; r = 14; }
+    r = Math.max(r, 4 * px);
+    R.blob(X[i], Y[i], r, r, 0, col, Math.min(1, al) * dim);
+  }
+  // neuron bodies
+  R.layer(false);
+  const bodyDim = hl ? 0.35 : 1;
+  for (let i = 0; i < N; i++) {
+    if (!S.born[i]) continue;
+    const an = S.anom[i], role = A[i].role;
+    let col = colorOf(i), al = 0.95;
+    if (an === 1) col = '#ff3b3b'; else if (an === 2) { col = '#ff4fd8'; al = 0.5 + flick * 0.5; } else if (an === 3) col = '#6b7280';
+    else if (an === 4) col = ANOM_COL.duplicate;
+    else if (S.retired[i]) al = 0.28;
+    const r = Math.max(role === 'board' ? 10 : A[i].team < 0 ? 9 : role === 'lead' || role === 'peer' ? 4.2 : 2.4, 1.3 * px);
+    R.blob(X[i], Y[i], r, r, role === 'board' ? 2 : 1, col, al * bodyDim);
+  }
+
+  // highlight overlay
+  if (hl) {
+    const el = Tn - hl.t0, staged = hl.kind !== 'motif' && hl.kind !== 'res';
+    R.layer(true);
+    for (const e of hl.edges) {
+      const rv = staged ? e.d * STEP : 0; if (el < rv) continue;
+      R.line(X[e.from], Y[e.from], X[e.to], Y[e.to], 1.4, hl.col, 0.7);
+      const q = (el - rv) / STEP;
+      if (staged && q < 1) { // impulse: backward for trace-back, forward otherwise
+        const [s0, s1] = hl.kind === 'back' ? [e.to, e.from] : [e.from, e.to];
+        const r = Math.max(7, 10 * px); R.blob(X[s0] + (X[s1] - X[s0]) * q, Y[s0] + (Y[s1] - Y[s0]) * q, r, r, 0, hl.col, 1);
+      }
+    }
+    for (const [n, d] of hl.nodes) {
+      if ((staged && el < d * STEP) || !S.born[n]) continue;
+      const r = Math.max(8, 11 * px); R.blob(X[n], Y[n], r, r, 0, hl.col, 0.9);
+    }
+    R.layer(false);
+    for (const [n, d] of hl.nodes) { if ((staged && el < d * STEP) || !S.born[n]) continue; const r = Math.max(2.6, 1.8 * px); R.blob(X[n], Y[n], r, r, 1, '#ffffff', 1); }
+  }
+  R.layer(false);
+  if (sel != null) R.blob(X[sel], Y[sel], 9 * px + 3, 9 * px + 3, 3, '#ffffff', 1, 1.5 * px);
+  if (pathTo != null) R.blob(X[pathTo], Y[pathTo], 9 * px + 3, 9 * px + 3, 3, HL_COL.path, 1, 1.5 * px);
+  R.end();
+
+  // labels (screen space)
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.textAlign = 'center';
+  const scr = i => [(X[i] - cam.x) * s + W / 2, (Y[i] - cam.y) * s + H / 2];
+  if (G.arch === 'orch' && s < fitS * 3.2) { // region names
+    ctx.font = '600 12px ui-sans-serif,system-ui,sans-serif';
+    const sums = TEAMS.map(() => [0, 0, 0]);
+    for (let i = 1; i < N; i++) if (S.born[i]) { const t = A[i].team; sums[t][0] += X[i]; sums[t][1] += Y[i]; sums[t][2]++; }
+    sums.forEach(([sx, sy, n], t) => {
+      if (n < 3) return;
+      const cx = sx / n, cy = sy / n, dx = cx, dy = cy, d = Math.hypot(dx, dy) || 1;
+      const k = SK.rx / 560, x = Math.max(60, Math.min(W - 60, (cx + dx / d * 95 * k - cam.x) * s + W / 2)), y = Math.max(84, Math.min(H - 40, (cy + dy / d * 80 * k - cam.y) * s + H / 2));
+      ctx.fillStyle = rgba(TEAM_COL[t], 0.55 * (hl ? 0.5 : 1)); ctx.fillText(TEAMS[t].toUpperCase() + ' LOBE', x, y);
+    });
+  }
+  if (G.arch !== 'orch') { // leaderless: label the hubs that emerged
+    const top = [];
+    for (let i = 0; i < N; i++) { if (!S.born[i] || !S.deg[i]) continue; top.push(i); top.sort((a, b) => S.deg[b] - S.deg[a]); if (top.length > 7) top.pop(); }
+    ctx.font = '600 11px ui-sans-serif,system-ui,sans-serif';
+    for (const i of top) { const [x, y] = scr(i); ctx.fillStyle = `rgba(226,232,240,${hl ? 0.4 : 0.85})`; ctx.fillText(`${agentLbl(i)} · ${S.deg[i]} links`, x, y - 14); }
+  }
+  const labelSet = new Set();
+  if (sel != null) labelSet.add(sel); if (pathTo != null) labelSet.add(pathTo);
+  if (hl && hl.nodes.size <= 30) for (const n of hl.nodes.keys()) labelSet.add(n);
+  if (s > fitS * 5) { let c = 0; for (let i = 0; i < N && c < 250; i++) { if (!S.born[i]) continue; const [x, y] = scr(i); if (x > -20 && y > -20 && x < W + 20 && y < H + 20) { labelSet.add(i); c++; } } }
+  ctx.font = '11px ui-sans-serif,system-ui,sans-serif';
+  for (const i of labelSet) { if (!S.born[i]) continue; const [x, y] = scr(i); ctx.fillStyle = i === sel ? '#ffffff' : 'rgba(203,213,225,.85)'; ctx.fillText(agentLbl(i), x, y - 10); }
+}
+
+// ---------------- timeline strip ----------------
+let stripBg = null;
+function buildStrip() {
+  const c = $('#strip'), w = c.clientWidth, h = c.clientHeight; if (!w) return;
+  c.width = w * DPR; c.height = h * DPR;
+  const off = document.createElement('canvas'); off.width = c.width; off.height = c.height;
+  const x = off.getContext('2d'); x.scale(DPR, DPR);
+  const B = Math.max(50, Math.floor(w / 2)), alive = new Float32Array(B), msgs = new Float32Array(B), bw = G.endT / B;
+  let cur = 0; const delta = new Float32Array(B);
+  for (const e of G.events) { const b = Math.min(B - 1, Math.floor(e.t / bw)); if (e.k === 'spawn' || (e.k === 'join' && G.agents[e.a].role !== 'board')) delta[b]++; else if (e.k === 'retire') delta[b]--; else if (e.k === 'msg') msgs[b]++; }
+  for (let b = 0; b < B; b++) { cur += delta[b]; alive[b] = cur; }
+  const mA = Math.max(...alive), mM = Math.max(...msgs);
+  x.fillStyle = 'rgba(124,196,255,0.16)'; x.strokeStyle = 'rgba(124,196,255,0.6)'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(0, h); for (let b = 0; b < B; b++) x.lineTo(b / B * w, h - alive[b] / mA * (h - 4)); x.lineTo(w, h); x.fill();
+  x.beginPath(); for (let b = 0; b < B; b++) x[b ? 'lineTo' : 'moveTo'](b / B * w, h - alive[b] / mA * (h - 4)); x.stroke();
+  x.fillStyle = 'rgba(158,240,26,0.35)';
+  for (let b = 0; b < B; b++) { const hh = msgs[b] / mM * (h * 0.5); x.fillRect(b / B * w, h - hh, Math.max(1, w / B - 0.5), hh); }
+  for (const a of G.anomalies) { x.fillStyle = ANOM_COL[a.type]; x.fillRect(a.t / G.endT * w - 1, 0, 2, h); }
+  stripBg = off;
+}
+function drawStrip() {
+  const c = $('#strip'), x = c.getContext('2d'), w = c.width / DPR, h = c.height / DPR;
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height);
+  if (stripBg) x.drawImage(stripBg, 0, 0);
+  x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const px = now / G.endT * w; x.fillStyle = 'rgba(255,255,255,0.06)'; x.fillRect(px, 0, w - px, h);
+  x.fillStyle = '#fff'; x.fillRect(px - 0.75, 0, 1.5, h);
+}
+
+// ---------------- panels ----------------
+let panelKey = {}, lastPanel = 0;
+const setIf = (id, key, fn) => { if (panelKey[id] !== key) { panelKey[id] = key; fn(); } };
+function renderPanels() {
+  const N = G.nAgents;
+  let msgs = 0; for (const e of S.recent) if (now - e.t < 1000) msgs++;
+  const anomN = S.anoms.length;
+  $('#stats').innerHTML = `<b>${S.nBorn - S.nRetired}</b> alive · <b>${S.nBorn}</b>/${N} spawned · <b>${Math.round(msgs / (PULSE / 1000))}</b> msg/s · <b>${fmtTok(S.totalTok)}</b> tokens` + (S.hub >= 0 ? ` · busiest: <b>${esc(agentLbl(S.hub))}</b> (${Math.round(100 * S.traffic[S.hub] / Math.max(1, S.nMsg))}% of msgs)` : '') +
+    (anomN ? ` · <span class="bad">${anomN} anomal${anomN === 1 ? 'y' : 'ies'}</span>` : '');
+  $('#time').textContent = fmtT(now) + ' / ' + fmtT(G.endT);
+
+  // inspector
+  const infoKey = sel == null ? 'none' : [sel, mode, hops, pathTo, S.sent[sel], S.recv[sel], S.retired[sel], S.anom[sel], S.born[sel], focusMotif, focusRes].join('|');
+  setIf('insp', infoKey, renderInspector);
+  const hlText = !hl ? '' : hl.none ? 'No connection between these two agents yet.' :
+    hl.kind === 'path' ? `Shortest path: ${hl.nodes.size - 1} hop${hl.nodes.size === 2 ? '' : 's'}` :
+    hl.kind === 'back' ? `Trace back reached <b>${hl.nodes.size - 1}</b> upstream agents within ${hops} hops (time-ordered: only messages that arrived before this moment)` :
+    hl.kind === 'fwd' ? `Influence reached <b>${hl.nodes.size - 1}</b> downstream agents within ${hops} hops so far` :
+    hl.kind === 'lineage' ? `${hl.nodes.size - 1} ancestors + descendants` :
+    hl.kind === 'nbr' ? `${hl.nodes.size - 1} direct connections` : '';
+  const hi = $('#hlinfo'); if (hi && hi.innerHTML !== hlText) hi.innerHTML = hlText;
+
+  // habits
+  const counts = G.motifs.map(m => { let c = 0; for (const x of m.insts) { if (x.t1 > now) break; c++; } return c; });
+  const live = counts.filter(c => c > 0).length;
+  $('#habCount').textContent = live ? live : '';
+  setIf('hab', counts.join(',') + '|' + focusMotif + '|' + fuzzOn + '|' + !!LIB, () => {
+    const libOf = i => LIB && LIB.find(e => e.cur === i);
+    $('#fuzzHint').textContent = fuzzOn ? 'near-identical sequences count as one habit' : 'every small difference is a separate habit';
+    $('#habList').innerHTML = G.motifs.map((m, i) => {
+      if (!counts[i]) return '';
+      const fmtDiff = d => [...d.plus.map(t => `<span class="plus">+ ${esc(t)}</span>`), ...d.minus.map(t => `<span class="minus">− ${esc(t)}</span>`)].join(', ') || 'same steps, different order';
+      const grouped = new Map(); // variants that make the same change at different points are shown once
+      for (const v of m.variants.slice(1)) { const k = fmtDiff(v.diff); grouped.set(k, (grouped.get(k) || 0) + v.n); }
+      const le = libOf(i), vs = [...grouped].map(([html, n]) => ({html, n})).filter(v => v.n >= 2).sort((a, b) => b.n - a.n).slice(0, 4);
+      return `<li data-m="${i}" class="${focusMotif === i ? 'on' : ''}">
+      <span class="badge">${m.letter}</span>${esc(m.name)}${counts[i] >= 10 ? '<span class="skill">skill candidate</span>' : ''}
+      <div class="meta">${counts[i]}× · ${m.seq.length} steps · ~${fmtTok(m.avgTok)} tokens each · ${fmtTok(counts[i] * m.avgTok)} total</div>
+      <div class="meta">${m.variants.length > 1 ? `${m.variants.length} variants, ${Math.round(m.sim * 100)}% alike on average` : 'one exact form'}${le ? ` · seen in ${le.nRuns}/${LIB_RUNS} runs` : ''}</div>
+      ${focusMotif === i ? `<div class="seq">${m.steps.map(esc).join('<br>→ ')}</div>
+        ${vs.length ? `<div class="var">${vs.map(v => `variant ×${v.n}: ${v.html}`).join('<br>')}</div>` : ''}` : ''}</li>`;
+    }).join('') || '<li class="hint" style="cursor:default">No pattern has repeated 5+ times yet…</li>';
+  });
+  // habits across runs
+  setIf('lib', (LIB ? 'done' : libDone) + '|' + focusMotif, () => {
+    $('#libCount').textContent = LIB ? LIB.length : '';
+    if (!LIB) { $('#libHint').textContent = `Simulating more swarms with the same settings… ${libDone}/${LIB_RUNS}`; $('#libList').innerHTML = ''; return; }
+    $('#libHint').textContent = `${LIB_RUNS} swarms, same settings, different seeds. This run is the outlined square. A habit every swarm forms is worth packaging as a reusable skill; one only some swarms form is a local quirk.`;
+    $('#libList').innerHTML = LIB.map(e => {
+      const tag = e.nRuns === LIB_RUNS ? '<span class="tag every">every run</span>' : e.nRuns === 1 ? '<span class="tag one">one run</span>' : '<span class="tag some">some runs</span>';
+      const dots = Array.from({length: LIB_RUNS}, (_, r) => `<i class="${e.runs.has(r) ? 'on' : ''} ${r === 0 ? 'me' : ''}"></i>`).join('');
+      const m = e.cur != null ? G.motifs[e.cur] : null;
+      return `<li ${m ? `data-m="${e.cur}"` : 'style="cursor:default"'} class="${m && focusMotif === e.cur ? 'on' : ''}">
+        ${m ? `<span class="badge">${m.letter}</span>` : ''}${esc(e.name)}${tag}
+        <div class="meta"><span class="dots">${dots}</span>${e.nRuns}/${LIB_RUNS} runs · ${e.total.toLocaleString()} times · ~${fmtTok(e.avgTok)} tokens each${m ? '' : ' · not in this run'}</div></li>`;
+    }).join('');
+  });
+  // anomalies
+  $('#anCount').textContent = anomN || '';
+  setIf('an', anomN, () => {
+    $('#anList').innerHTML = S.anoms.slice().reverse().map(a => `<li data-a="${G.anomalies.indexOf(a)}"><span class="atype ${a.type}">${a.type}</span>${esc(a.text)}<div class="meta">${fmtT(a.t)} · ${teamName(a.focus)}</div></li>`).join('') ||
+      '<li class="hint" style="cursor:default">None yet.</li>';
+  });
+  // redundant reads
+  const res = [...S.res.values()].sort((a, b) => b.readers.size - a.readers.size).slice(0, 8);
+  $('#resCount').textContent = res.length ? res[0].readers.size + '×' : '';
+  setIf('res', res.map(r => r.name + r.readers.size).join() + '|' + focusRes, () => {
+    $('#resList').innerHTML = res.map(r => `<li data-r="${esc(r.name)}" class="${focusRes === r.name ? 'on' : ''}"><span class="res">${esc(r.name)}</span>
+      <div class="meta">read by ${r.readers.size} agents · ${fmtTok(r.tok)} tokens · ${fmtTok(r.tok - r.tok / r.n)} avoidable with shared memory</div></li>`).join('') ||
+      '<li class="hint" style="cursor:default">No reads yet.</li>';
+  });
+}
+function renderInspector() {
+  const el = $('#insp');
+  if (sel == null) { el.innerHTML = '<div class="hint">Click a neuron to trace it. Shift-click a second neuron for the shortest path between them. Drag to pan, scroll to zoom.</div>'; return; }
+  const a = G.agents[sel], st = S.anom[sel] ? Object.keys(ANOM)[S.anom[sel] - 1] : !S.born[sel] ? 'unborn' : S.retired[sel] ? 'retired' : 'alive';
+  const insts = G.instByAgent.get(sel) || [];
+  const habits = [...new Set(insts.map(x => x.motif))].map(m => { const mm = G.motifs[m], idx = mm.insts.findIndex(x => x.P === sel || x.members.includes(sel)); return `<span class="badge" data-m="${m}" style="cursor:pointer">${mm.letter}</span>${a.role === 'lead' ? `ran ${insts.filter(x => x.motif === m).length}×` : `instance ${idx + 1} of ${mm.insts.length}`}`; }).join(' &nbsp; ');
+  const kidsBorn = G.kids[sel].filter(k => S.born[k]).length;
+  el.innerHTML = `<div class="name" style="color:${colorOf(sel)}">${esc(agentLbl(sel))}<span class="status st-${st}">${st}</span></div>
+    <div class="desc">${teamName(sel)} · depth ${a.depth}${a.parent >= 0 ? ` · spawned by <a data-go="${a.parent}">${esc(agentLbl(a.parent))}</a>` : a.role === 'board' ? ' · shared memory' : a.role === 'peer' ? ' · joined the pool on its own' : ''} · ${S.deg[sel]} partners · ${kidsBorn} child${kidsBorn === 1 ? '' : 'ren'}</div>
+    <div class="stats"><div><span>sent</span>${S.sent[sel]}</div><div><span>received</span>${S.recv[sel]}</div><div><span>tokens</span>${fmtTok(S.tok[sel])}</div><div><span>born</span>${fmtT(a.born)}</div></div>
+    ${pathTo != null ? `<div class="row"><span class="hint">Path to</span> <a data-go="${pathTo}" style="color:${HL_COL.path};cursor:pointer">${esc(agentLbl(pathTo))}</a> <button class="btn" data-clearpath>Clear path</button></div>` :
+    `<div class="row"><div class="seg">${[['back', 'Trace back'], ['fwd', 'Trace forward'], ['lineage', 'Lineage'], ['nbr', 'Neighbours']].map(([m, l]) => `<button data-mode="${m}" class="${mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${mode === 'back' || mode === 'fwd' ? `<label class="hint">hops <select id="hops">${[1, 2, 3, 4, 5, 6, 8].map(h => `<option ${h === hops ? 'selected' : ''}>${h}</option>`).join('')}</select></label>` : ''}</div>`}
+    <div class="hint" id="hlinfo"></div>
+    ${habits ? `<div class="row" style="margin-top:8px"><span class="hint">Habits:</span> ${habits}</div>` : ''}
+    ${S.why[sel] ? `<div class="why">⚠ ${esc(S.why[sel].text)}</div>` : ''}`;
+}
+
+// ---------------- interaction ----------------
+function select(id, opts = {}) {
+  focusMotif = focusRes = null;
+  if (opts.shift && sel != null && id != null && id !== sel) pathTo = id;
+  else { sel = id; pathTo = null; }
+  computeHL(true);
+}
+function hit(mx, my) {
+  const w = toWorld(mx, my), R = Math.max(6, 10 / cam.s); let best = null, bd = R * R;
+  for (let i = 0; i < G.agents.length; i++) { if (!S.born[i]) continue; const d = (X[i] - w.x) ** 2 + (Y[i] - w.y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
+let drag = null;
+cv.addEventListener('pointerdown', e => { drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false}; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; cv.classList.add('drag'); }
+    if (drag.moved) { autoCam = false; cam.x = drag.cx - dx / cam.s; cam.y = drag.cy - dy / cam.s; }
+    $('#tip').style.display = 'none'; return;
+  }
+  const h = hit(mx, my), tip = $('#tip');
+  if (h == null) { tip.style.display = 'none'; cv.style.cursor = ''; return; }
+  cv.style.cursor = 'pointer';
+  const st = S.anom[h] ? Object.keys(ANOM)[S.anom[h] - 1] : S.retired[h] ? 'retired' : 'alive';
+  tip.textContent = `${agentLbl(h)} · ${teamName(h)} · ${st}`; tip.style.display = 'block';
+  tip.style.left = Math.min(mx + 12, W - tip.offsetWidth - 6) + 'px'; tip.style.top = (my + 14) + 'px';
+});
+cv.addEventListener('pointerup', e => {
+  cv.classList.remove('drag');
+  if (drag && !drag.moved) { const r = cv.getBoundingClientRect(); select(hit(e.clientX - r.left, e.clientY - r.top), {shift: e.shiftKey}); }
+  drag = null;
+});
+cv.addEventListener('pointerleave', () => $('#tip').style.display = 'none');
+function zoomAt(f, mx = W / 2, my = H / 2) {
+  autoCam = false;
+  const w = toWorld(mx, my), ns = Math.max(fitS * 0.5, Math.min(fitS * 20, cam.s * f));
+  cam.s = ns; cam.x = w.x - (mx - W / 2) / ns; cam.y = w.y - (my - H / 2) / ns;
+}
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+$('#zin').onclick = () => zoomAt(1.4); $('#zout').onclick = () => zoomAt(1 / 1.4);
+const fit = () => { autoCam = true; autoFrame(true); };
+$('#zfit').onclick = fit;
+
+function syncPlay() { $('#play').textContent = playing ? 'Pause' : 'Play'; }
+function togglePlay() { if (!playing && now >= G.endT) seek(now = 0); playing = !playing; syncPlay(); }
+$('#play').onclick = togglePlay;
+$('#speed').onchange = e => speed = +e.target.value;
+$('#habits').onclick = () => { showHabits = !showHabits; $('#habits').classList.toggle('on', showHabits); };
+$('#regen').onclick = () => load(Math.floor(Math.random() * 1e9));
+$('#arch').onclick = e => { const b = e.target.closest('[data-arch]'); if (!b || b.dataset.arch === arch) return; arch = b.dataset.arch; load(seed); autoCam = true; };
+$('#fail').onchange = () => load(seed);
+$('#size').onchange = e => { size = +e.target.value; load(seed); autoCam = true; };
+$('#rend').onchange = e => setRenderer(e.target.value);
+$('#fuzz').onclick = e => {
+  const b = e.target.closest('[data-f]'); if (!b || +b.dataset.f === +fuzzOn) return;
+  fuzzOn = !!+b.dataset.f; focusMotif = null; reanalyze();
+  document.querySelectorAll('#fuzz [data-f]').forEach(x => x.classList.toggle('on', x === b));
+  S = newState(); S.quiet = true; seek(now); computeHL(true); panelKey = {}; renderCompare(); startLibrary();
+};
+$('#export').onclick = () => {
+  const data = {seed, arch: G.arch, agents: G.agents.map(({id, role, team, parent, born, name}) => ({id, role, name, group: teamName(id), parent, born})), events: G.events.filter(e => e.k !== 'anom')};
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
+  a.download = `swarm-${seed}.json`; a.click(); URL.revokeObjectURL(a.href);
+};
+const strip = $('#strip'); let stripDown = false;
+const stripSeek = e => { const r = strip.getBoundingClientRect(); now = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * G.endT; seek(now); if (hl) computeHL(); };
+strip.addEventListener('pointerdown', e => { stripDown = true; strip.setPointerCapture(e.pointerId); stripSeek(e); });
+strip.addEventListener('pointermove', e => { if (stripDown) stripSeek(e); });
+strip.addEventListener('pointerup', () => stripDown = false);
+
+$('#insp').addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'), go = e.target.closest('[data-go]'), mo = e.target.closest('[data-m]');
+  if (m) { mode = m.dataset.mode; computeHL(true); }
+  else if (go) select(+go.dataset.go);
+  else if (mo) { focusMotif = +mo.dataset.m; focusRes = null; computeHL(true); }
+  else if (e.target.closest('[data-clearpath]')) { pathTo = null; computeHL(true); }
+});
+$('#insp').addEventListener('change', e => { if (e.target.id === 'hops') { hops = +e.target.value; computeHL(true); } });
+$('#libList').addEventListener('click', e => {
+  const li = e.target.closest('[data-m]'); if (!li) return;
+  const m = +li.dataset.m; focusMotif = focusMotif === m ? null : m; focusRes = null; computeHL(true);
+});
+$('#habList').addEventListener('click', e => {
+  const li = e.target.closest('[data-m]'); if (!li) return;
+  const m = +li.dataset.m; focusMotif = focusMotif === m ? null : m; focusRes = null; computeHL(true);
+});
+$('#resList').addEventListener('click', e => {
+  const li = e.target.closest('[data-r]'); if (!li) return;
+  focusRes = focusRes === li.dataset.r ? null : li.dataset.r; focusMotif = null; computeHL(true);
+});
+$('#anList').addEventListener('click', e => {
+  const li = e.target.closest('[data-a]'); if (!li) return;
+  const a = G.anomalies[+li.dataset.a]; playing = false; syncPlay(); seek(now = a.t); mode = 'back'; select(a.focus);
+});
+document.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  else if (e.key === 'Escape') { sel = pathTo = focusMotif = focusRes = null; computeHL(true); }
+  else if (e.key === 'f' || e.key === 'F') fit();
+  else if (e.key === 'h' || e.key === 'H') $('#habits').click();
+  else if (e.key === 'ArrowRight') { seek(now = Math.min(G.endT, now + 2000)); if (hl) computeHL(); }
+  else if (e.key === 'ArrowLeft') { seek(now = Math.max(0, now - 2000)); if (hl) computeHL(); }
+});
+let toastTimer = 0, muteToast = false;
+function toast(a) {
+  if (muteToast) return;
+  const t = $('#toast'); t.innerHTML = `⚠ <b>${esc(a.type)}</b> in ${teamName(a.focus)}: ${esc(a.text)}`; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 4500);
+}
+function renderLegend() {
+  const kinds = [['delegate', KIND_COL.delegate], ['report', KIND_COL.report], ['review / fix', KIND_COL.review], ['challenge', KIND_COL.challenge], ['query / reply', KIND_COL.query]];
+  if (G.arch !== 'orch') kinds.push(['take task', KIND_COL.take], ['blackboard post', KIND_COL.post]);
+  $('#legend').innerHTML = kinds.map(([l, c]) => `<span style="--k:${c}">${l}</span>`).join('') +
+    `<span class="line" style="--k:#f5c451">habit pathway</span>` + Object.entries(ANOM_COL).map(([k, c]) => `<span style="--k:${c}">${k}</span>`).join('');
+}
+// Same seed, both architectures, compared from their logs alone.
+function summarize(g, a) {
+  let tok = 0, msgs = 0; const traffic = new Map();
+  for (const e of g.events) {
+    if (e.k === 'read') tok += e.tok;
+    if (e.k !== 'msg') continue;
+    tok += e.tok; msgs++; for (const x of [e.a, e.b]) traffic.set(x, (traffic.get(x) || 0) + 1);
+  }
+  let hub = -1; for (const [x, n] of traffic) if (hub < 0 || n > traffic.get(hub)) hub = x;
+  const types = {}; a.anomalies.forEach(x => types[x.type] = (types[x.type] || 0) + 1);
+  const habitTok = a.motifs.reduce((s, m) => s + m.insts.reduce((t, i) => t + i.tok, 0), 0);
+  const hubName = g.agents[hub].name ? 'blackboard:' + g.agents[hub].name : `${g.agents[hub].role} #${hub}`;
+  return {agents: g.agents.filter(x => x.role !== 'board').length, dur: g.endT, msgs, tok, hubName, hubShare: traffic.get(hub) / msgs, types, habits: a.motifs.length, habitShare: habitTok / tok};
+}
+function renderCompare() {
+  const fail = $('#fail').checked, cols = ['orch', 'leaderless'].map(ar => {
+    if (ar === G.arch) return summarize(G, G);
+    const g = generate(seed, {failures: fail, arch: ar}); return summarize(g, analyze(g.agents, g.events, g.endT));
+  });
+  const row = (label, f) => `<tr><th>${label}</th>${cols.map((c, i) => `<td class="${['orch', 'leaderless'][i] === G.arch ? 'cur' : ''}">${f(c)}</td>`).join('')}</tr>`;
+  const an = t => c => c.types[t] || '–';
+  $('#cmp').innerHTML = `<table><tr><th></th><th>Orchestrated</th><th>Leaderless</th></tr>
+    ${row('Agents', c => c.agents)}${row('Run length', c => fmtT(c.dur))}${row('Messages', c => c.msgs.toLocaleString())}${row('Tokens', c => fmtTok(c.tok))}
+    ${row('Busiest node', c => `${esc(c.hubName)}<br><span class="hint">${Math.round(c.hubShare * 100)}% of msgs</span>`)}
+    ${row('Runaway', an('runaway'))}${row('Seizure', an('seizure'))}${row('Stalled', an('stalled'))}${row('Duplicate work', an('duplicate'))}
+    ${row('Habits found', c => c.habits)}${row('Tokens in habits', c => Math.round(c.habitShare * 100) + '%')}</table>
+    <div class="hint" style="margin-top:6px">Both runs are simulated from seed ${seed}, so the numbers reflect this simulation's assumptions. They are not a benchmark. The comparison is computed from each event log alone, so real traces can be compared the same way.</div>`;
+}
+
+// ---------------- main loop ----------------
+let last = performance.now();
+function frame(ts) {
+  const dt = Math.min(ts - last, 50); last = ts;
+  if (playing && !stripDown) {
+    now += dt * speed;
+    if (now >= G.endT) { now = G.endT; playing = false; syncPlay(); }
+    seek(now);
+    if (hl && Math.abs(now - hlAt) > 400) computeHL();
+  }
+  tick(); autoFrame();
+  const d0 = performance.now(); draw(); perf.draw = perf.draw * 0.9 + (performance.now() - d0) * 0.1;
+  perf.fps = perf.fps * 0.9 + (1000 / Math.max(1, ts - perf.last)) * 0.1; perf.last = ts;
+  drawStrip();
+  if (ts - lastPanel > 200) { lastPanel = ts; renderPanels(); renderPerf(); }
+  requestAnimationFrame(frame);
+}
+// live meter: frame rate in this browser, plus CPU time spent building + submitting the scene each frame
+const perf = {fps: 60, draw: 0, last: performance.now()};
+function renderPerf() {
+  $('#perf').textContent = `${rend.kind === 'gl' ? 'WebGL' : 'Canvas 2D'} · ${Math.round(perf.fps)} fps · ${perf.draw.toFixed(1)} ms/frame drawing · ${edgesDrawn.toLocaleString()} synapses shown`;
+}
+// ?bench=1 : jump to the busiest moment, then time N synchronous frames per renderer (draw + GPU flush)
+function bench(frames = 40) {
+  const out = {size, arch: G.arch, peakT: G.peakT, alive: S.nBorn - S.nRetired, edges: S.edges.size};
+  if (glR) { const g = glR.gl, ext = g.getExtension('WEBGL_debug_renderer_info'); out.gpu = ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); }
+  const tx = {...cam}, t1 = performance.now(); for (let i = 0; i < 20; i++) tick(); out.layoutMs = +((performance.now() - t1) / 20).toFixed(2); Object.assign(cam, tx);
+  for (const k of ['2d', 'gl']) {
+    if (k === 'gl' && !glR) { out.gl = 'unavailable'; continue; }
+    setRenderer(k); edgeThr = 200;
+    for (let i = 0; i < 40; i++) draw(); // let the adaptive threshold settle
+    rend.sync();
+    const t0 = performance.now();
+    for (let i = 0; i < frames; i++) { draw(); rend.sync(); }
+    out[k] = {ms: +((performance.now() - t0) / frames).toFixed(2), synapses: edgesDrawn};
+  }
+  return out;
+}
+// deep link: ?seed=7&t=30&sel=12&mode=back&hops=4&motif=0  (fast-forwards sim + layout to that moment)
+function fastForward(t) {
+  muteToast = true;
+  for (let s = 0; s <= t; s += 100) { seek(now = Math.min(s, t)); tick(); tick(); }
+  seek(now = t); for (let i = 0; i < 60; i++) tick();
+  muteToast = false;
+}
+resize();
+const qp = new URLSearchParams(location.search);
+if (qp.get('arch') === 'leaderless') arch = 'leaderless';
+if (qp.has('n')) { size = +qp.get('n'); $('#size').value = String(size); }
+if (qp.get('fuzzy') === '0') { fuzzOn = false; document.querySelectorAll('#fuzz [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === '0')); }
+setRenderer(qp.get('gl') === '0' ? '2d' : 'gl');
+load(qp.has('seed') ? +qp.get('seed') : seed);
+fit();
+if (qp.has('t')) {
+  fastForward(Math.min(+qp.get('t') * 1000, G.endT)); playing = false; syncPlay();
+  if (qp.has('mode')) mode = qp.get('mode');
+  if (qp.has('hops')) hops = +qp.get('hops');
+  if (qp.has('sel')) select(+qp.get('sel'));
+  if (qp.has('motif')) { focusMotif = +qp.get('motif'); computeHL(true); }
+  if (qp.has('zoom')) { autoFrame(true); zoomAt(+qp.get('zoom'), W / 2, H / 2); }
+  if (hl) hl.t0 = -1e9; // skip reveal animation in snapshots
+  if (!qp.has('zoom')) { autoCam = true; autoFrame(true); }
+  draw(); drawStrip(); renderPanels(); renderPerf();
+}
+if (qp.has('bench')) {
+  if (!qp.has('t')) { fastForward(G.peakT); playing = false; syncPlay(); autoCam = true; autoFrame(true); }
+  const r = bench(); const el = document.createElement('pre'); el.id = 'bench'; el.textContent = JSON.stringify(r);
+  el.style.cssText = 'position:absolute;right:12px;top:48px;z-index:5;background:#000c;padding:6px;font-size:11px;margin:0';
+  $('#stage').appendChild(el); console.log('BENCH', JSON.stringify(r));
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

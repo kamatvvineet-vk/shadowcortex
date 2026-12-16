@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code Report</title>
+<link rel="stylesheet" href="./report.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Your Claude Code report</h1>
+      <p class="sub" id="meta">Reading your local sessions…</p>
+    </div>
+    <nav><a class="btn" href="./">Open viewer</a> <a class="btn" href="./runs.html">Agent runs</a></nav>
+  </header>
+  <p class="note">Built on this machine from <code>~/.claude/projects</code>, metadata only: tool names, file paths, counts, token usage and times. No prompts, replies or file contents. Nothing is uploaded.</p>
+  <section class="tiles" id="tiles"></section>
+
+  <section>
+    <h2>Suggested fixes</h2>
+    <p class="hint">Changes worth making, based on what the sessions show. Review before applying; nothing is changed for you.</p>
+    <div id="suggestions"></div>
+  </section>
+
+  <section>
+    <h2>Habits</h2>
+    <p class="hint">Tool sequences that repeat across turns (a turn = one prompt and the work that follows). ↻ marks a loop that keeps cycling. Frequent ones are worth turning into a command, script or skill.</p>
+    <div id="habits"></div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Projects</h2>
+      <div id="projects"></div>
+    </section>
+    <section>
+      <h2>Tokens by model</h2>
+      <div id="models"></div>
+    </section>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>Tools</h2>
+      <div id="tools"></div>
+    </section>
+    <section>
+      <h2>Retry loops</h2>
+      <p class="hint">The same failing call repeated without changing anything.</p>
+      <div id="loops"></div>
+      <h2>Most re-read files</h2>
+      <p class="hint">Read 3+ times in one session: context that keeps getting lost or re-fetched.</p>
+      <div id="rereads"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Sessions</h2>
+    <div id="sessions"></div>
+  </section>
+</main>
+<script type="module" src="./report.js"></script>
+</body>
+</html>

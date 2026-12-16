@@ -1,0 +1,5 @@
+openai-agents[litellm]>=0.2
+openinference-instrumentation-openai-agents>=0.1
+opentelemetry-sdk>=1.30
+opentelemetry-exporter-otlp-proto-http>=1.30
+python-dotenv>=1.0

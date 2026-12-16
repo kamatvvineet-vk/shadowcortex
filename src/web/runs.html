@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Runs</title>
+<link rel="stylesheet" href="./report.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Agent runs</h1>
+      <p class="sub" id="meta">Loading runs received over OpenTelemetry…</p>
+    </div>
+    <nav><a class="btn" href="./?session=otel">Live view</a> <a class="btn" href="./report.html">Claude Code report</a></nav>
+  </header>
+  <p class="note">Built from traces your agent apps sent to this machine. Content-free: agent, tool and model names, counts, token usage and times. No prompts, replies or tool arguments.</p>
+  <section class="tiles" id="tiles"></section>
+  <p class="insight" id="insight" hidden></p>
+
+  <section>
+    <h2>Suggested fixes</h2>
+    <p class="hint">Changes worth making to your agent apps, based on their runs. Review before applying; nothing is changed for you.</p>
+    <div id="suggestions"></div>
+  </section>
+
+  <section>
+    <h2>Recent alerts</h2>
+    <div id="alerts"></div>
+  </section>
+
+  <section>
+    <h2>Runs that stand out</h2>
+    <p class="hint">Compared with other runs of the same route (or the same app while a route has fewer than 3 runs).</p>
+    <div id="outliers"></div>
+  </section>
+
+  <section>
+    <h2>Routes</h2>
+    <p class="hint">The order agents acted in. A hub (e.g. a supervisor every step returns to) is shown as "via".</p>
+    <div id="routes"></div>
+  </section>
+
+  <section>
+    <h2>Agents</h2>
+    <div id="agents"></div>
+  </section>
+
+  <section>
+    <h2>Recent runs</h2>
+    <div id="runs"></div>
+  </section>
+</main>
+<script type="module" src="./runs.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+langgraph>=0.6
+langchain-anthropic>=0.3
+langchain-core>=0.3
+python-dotenv>=1.0
+opentelemetry-sdk>=1.30
+opentelemetry-exporter-otlp-proto-http>=1.30
+openinference-instrumentation-langchain>=0.1.40
+langchain>=1.5  # ToolErrorMiddleware

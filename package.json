@@ -1,0 +1,31 @@
+{
+  "name": "agent-shadow",
+  "version": "0.1.0",
+  "description": "Shadow observer for multi-agent systems: replays agent activity as a living brain, detects failure patterns and mines recurring habits, without touching the system it watches.",
+  "license": "MIT",
+  "author": "Vineet Kamat",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "agent-shadow": "dist/daemon/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p . && node scripts/copy-static.ts",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "start": "npm run build && node dist/daemon/cli.js",
+    "dev": "tsc -p . --watch",
+    "privacy": "node scripts/privacy-check.ts",
+    "otel-demo": "node scripts/otel-demo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

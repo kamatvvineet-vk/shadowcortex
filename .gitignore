@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.env
+.env.*
+# local shadow data (may contain session metadata)
+.shadow/
+# private terms for the privacy check
+.privacy-terms
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/

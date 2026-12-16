@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm Cortex</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <div id="stage">
+    <canvas id="gl"></canvas>
+    <canvas id="cv"></canvas>
+    <div class="hud"><h1>Swarm Cortex</h1><div class="sub" id="stats"></div><div class="perf" id="perf"></div></div>
+    <div class="zoom"><button class="btn" id="zin" title="Zoom in">+</button><button class="btn" id="zout" title="Zoom out">−</button><button class="btn" id="zfit" title="Fit (F)">Fit</button></div>
+    <div id="toast"></div>
+    <div id="tip"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <footer>
+    <canvas id="strip" title="Agents alive (blue), message rate (green), anomalies (red). Click or drag to seek."></canvas>
+    <div class="ctl">
+      <button class="btn primary" id="play" title="Play / pause (space)">Pause</button>
+      <span id="time">0.0s</span>
+      <select id="speed" aria-label="Playback speed">
+        <option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="16">16×</option><option value="32">32×</option>
+      </select>
+      <button class="btn" id="live" title="Follow the live session" hidden>● Live</button>
+      <select id="source" aria-label="Data source" title="What to show"><option value="sim">Simulated swarm</option></select>
+      <span class="ctl" id="simCtl">
+      <div class="seg" id="arch" title="Swarm architecture"><button data-arch="orch" class="on">Orchestrated</button><button data-arch="leaderless">Leaderless</button></div>
+      <select id="size" aria-label="Swarm size"><option value="1000" selected>1,000 agents</option><option value="2500">2,500 agents</option><option value="5000">5,000 agents</option></select>
+      </span>
+      <select id="rend" aria-label="Renderer" title="Renderer"><option value="gl" selected>WebGL</option><option value="2d">Canvas 2D</option></select>
+      <span class="spacer"></span>
+      <button class="btn on" id="habits" title="Show habit pathways (H)">Habits</button>
+      <a class="btn" id="reportLink" href="./report.html" title="Cross-session report over your local Claude Code logs">Report</a>
+      <a class="btn" id="runsLink" href="./runs.html" title="Routes, cost per agent and unusual runs, from OpenTelemetry traces">Runs</a>
+      <button class="btn on" id="brain" title="Brain view: place nodes in regions by what they do">Brain</button>
+      <span class="ctl" id="simCtl2"><label class="chk"><input type="checkbox" id="fail" checked> Failures</label>
+      <button class="btn" id="regen">New swarm</button></span>
+      <button class="btn" id="export">Export log</button>
+    </div>
+  </footer>
+
+  <aside>
+    <details class="sec" open id="inspSec"><summary>Inspector</summary><div class="body" id="insp"></div></details>
+    <details class="sec" open><summary>Habits <span class="count" id="habCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px">Recurring patterns mined from the raw log. The detector doesn't know which templates the simulation used.</div>
+        <div class="row" style="margin-bottom:6px"><span class="hint">Match</span><div class="seg" id="fuzz"><button data-f="0">Exact</button><button data-f="1" class="on">Similar</button></div>
+        <span class="hint" id="fuzzHint"></span></div><ul class="list" id="habList"></ul></div></details>
+    <details class="sec" open id="libSec"><summary>Habits across runs <span class="count" id="libCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px" id="libHint"></div><ul class="list" id="libList"></ul></div></details>
+    <details class="sec" open><summary>Anomalies <span class="count" id="anCount"></span></summary>
+      <div class="body"><ul class="list" id="anList"></ul></div></details>
+    <details class="sec" open id="cmpSec"><summary>Compare architectures</summary><div class="body" id="cmp"></div></details>
+    <details class="sec"><summary>Redundant reads <span class="count" id="resCount"></span></summary>
+      <div class="body"><div class="hint" style="margin-bottom:6px">Same file, re-read by different agents who don't share memory.</div><ul class="list" id="resList"></ul></div></details>
+  </aside>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

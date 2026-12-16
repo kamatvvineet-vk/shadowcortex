@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Parliament</title>
+<style>
+:root{
+  --bg:#07090f;--panel:#0c1018;--panel2:#111723;--line:#1c2433;--text:#d6deeb;--muted:#7a869a;--accent:#7cc4ff;
+  --dispatch:#94a3b8;--propose:#7cc4ff;--challenge:#ffb454;--merge:#b48cff;--verify:#5eead4;
+  --refute:#ff6b8a;--vote:#f9e27d;--consensus:#9ef01a;--recover:#38bdf8;--anomaly:#ff3b3b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 370px;grid-template-rows:minmax(0,1fr) auto;height:100vh}
+#stage{position:relative;grid-row:1;grid-column:1;overflow:hidden;cursor:default}
+#cv{display:block;width:100%;height:100%}
+aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+footer{grid-row:2;grid-column:1;display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel)}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto auto;height:auto}
+  aside{grid-row:3;grid-column:1;border-left:0;border-top:1px solid var(--line)}
+  footer{grid-row:2}
+  #log{max-height:50vh}
+}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#2d3a52}
+.btn.primary{background:#14304d;border-color:#22507e;color:#cfe8ff}
+#scrub{flex:1;min-width:60px;accent-color:var(--accent)}
+#time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:92px;text-align:right}
+select{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px}
+
+.hud{position:absolute;left:16px;top:14px;pointer-events:none;max-width:calc(100% - 32px)}
+.hud h1{margin:0;font-size:15px;letter-spacing:.08em;text-transform:uppercase;font-weight:650}
+.hud .sub{color:var(--muted);font-size:12px;margin-top:2px}
+.legend{position:absolute;left:16px;bottom:12px;display:flex;flex-wrap:wrap;gap:4px 12px;max-width:calc(100% - 32px);font-size:11px;color:var(--muted);pointer-events:none}
+.legend span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--k);margin-right:5px;box-shadow:0 0 6px var(--k)}
+#alert{position:absolute;right:16px;top:14px;max-width:min(360px,calc(100% - 32px));display:none;background:rgba(60,8,12,.85);border:1px solid #7a1d26;border-radius:8px;padding:8px 12px;color:#ffc2c8;font-size:12px}
+#alert b{color:#ff6b78;display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
+
+section{padding:12px 14px;border-bottom:1px solid var(--line)}
+section h2{margin:0 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
+#task{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 9px;resize:vertical;min-height:38px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.row label{display:flex;gap:5px;align-items:center;color:var(--muted);cursor:pointer}
+details summary{cursor:pointer;color:var(--muted);font-size:12px}
+#traceIn{width:100%;height:120px;margin-top:8px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+#traceErr{color:var(--refute);font-size:12px;margin-top:4px}
+
+#insp .name{font-size:15px;font-weight:650}
+#insp .desc{color:var(--muted);margin:2px 0 8px}
+#insp .stats{display:flex;gap:14px;font-variant-numeric:tabular-nums}
+#insp .stats div span{display:block;color:var(--muted);font-size:11px}
+.status{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:2px;border:1px solid}
+.status.ok{color:#9ef01a;border-color:#3b5e10}
+.status.iso{color:#ff6b78;border-color:#7a1d26;background:rgba(80,10,15,.5)}
+.hint{color:var(--muted);font-size:12px}
+
+.logwrap{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0;border-bottom:0}
+#log{list-style:none;margin:0;padding:0;overflow:auto;flex:1;min-height:120px}
+#log li{display:grid;grid-template-columns:42px 1fr;gap:2px 8px;padding:7px 4px;border-bottom:1px solid #141a26;cursor:pointer}
+#log li:hover{background:#101622}
+#log li.anomaly{background:rgba(90,10,18,.35)}
+#log .t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:11px;padding-top:1px}
+#log .chip{justify-self:start;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--k);border:1px solid color-mix(in srgb,var(--k) 45%,transparent);border-radius:4px;padding:0 5px}
+#log .m{grid-column:2;color:#b8c2d3}
+#log .m b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud"><h1>Agent Parliament</h1><div class="sub" id="stats"></div></div>
+    <div id="alert"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <footer>
+    <button class="btn" id="prev" title="Previous message (←)">◀</button>
+    <button class="btn primary" id="play" title="Play / pause (space)">Pause</button>
+    <button class="btn" id="next" title="Next message (→)">▶</button>
+    <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Timeline">
+    <span id="time">0.0s</span>
+    <select id="speed" aria-label="Playback speed">
+      <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+  </footer>
+
+  <aside>
+    <section>
+      <h2>Task</h2>
+      <textarea id="task" rows="2">Implement a token-bucket rate limiter for the public API</textarea>
+      <div class="row">
+        <label><input type="checkbox" id="fHall" checked> Inject hallucination</label>
+        <label><input type="checkbox" id="fLoop" checked> Inject debate loop</label>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="run">Run debate</button>
+        <button class="btn" id="export">Export trace</button>
+      </div>
+      <details style="margin-top:10px">
+        <summary>Replay a real trace (JSON)</summary>
+        <textarea id="traceIn" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:6px"><button class="btn" id="load">Load trace</button></div>
+        <div id="traceErr"></div>
+      </details>
+    </section>
+    <section id="insp"><h2>Inspector</h2><div class="hint">Click an agent to inspect it and filter the log.</div></section>
+    <section class="logwrap"><h2>Synapse log</h2><ul id="log"></ul></section>
+  </aside>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const KINDS = ['dispatch','propose','challenge','merge','verify','refute','vote','consensus','recover','anomaly'];
+const KC = Object.fromEntries(KINDS.map(k => [k, css.getPropertyValue('--' + k).trim()]));
+const PULSE = 1000;          // ms a message takes to travel an axon (sim time)
+const LOOP_THRESHOLD = 8;    // consecutive same-pair propose/challenge exchanges => loop
+const REFUTE_THRESHOLD = 2;  // refutes against one agent => hallucination quarantine
+
+const ROLES = {
+  'Orchestrator':     {c:'#e2e8f0', d:'Routes work, tracks state, calls consensus.'},
+  'Planner':          {c:'#7cc4ff', d:'Decomposes the task into an executable plan.'},
+  'Coder':            {c:'#5eead4', d:'Produces drafts and revisions.'},
+  'Critic':           {c:'#ffb454', d:'Challenges assumptions and finds edge cases.'},
+  'Fact-Checker':     {c:'#b48cff', d:'Grounds claims against retrieved sources.'},
+  'Security Auditor': {c:'#ff8fab', d:'Hunts for unsafe data flows and injection paths.'},
+  'Memory':           {c:'#f9e27d', d:'Vector store of prior episodes and code context.'},
+};
+const PALETTE = ['#7cc4ff','#5eead4','#ffb454','#b48cff','#ff8fab','#f9e27d','#9ef01a','#38bdf8','#fca5a5','#c4b5fd'];
+
+// ---------- state ----------
+let rawEvents = [], events = [], agents = [], center = null, roleColor = {};
+let now = 0, endT = 0, playing = true, speed = 1, selected = null, scrubbing = false;
+const pos = {}, dendrites = {};
+
+// ---------- helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = t => (Math.max(0, t) / 1000).toFixed(1) + 's';
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${Math.max(0, Math.min(1, a))})`;
+}
+function hash(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ease = p => p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+const pairKey = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+
+// ---------- scenario generator (simulated debate) ----------
+function scenario(task, {halluc, loop}) {
+  const rand = mulberry(hash(task + halluc + loop));
+  const pick = a => a[Math.floor(rand() * a.length)];
+  const ev = []; let t = 400;
+  const E = (from, to, kind, text, gap = 950) => { ev.push({t: Math.round(t), from, to, kind, text}); t += gap * (0.8 + rand() * 0.4); };
+  const B = (from, tos, kind, text, gap = 1200) => { tos.forEach((to, i) => ev.push({t: Math.round(t + i * 110), from, to, kind, text: typeof text === 'function' ? text(to) : text})); t += gap; };
+  const short = task.length > 60 ? task.slice(0, 57) + '…' : task;
+  const workers = ['Coder', 'Critic', 'Fact-Checker', 'Security Auditor'];
+
+  E('Orchestrator', 'Planner', 'dispatch', `New task: "${short}"`);
+  E('Planner', 'Memory', 'propose', 'Query: prior solutions & constraints for this domain', 750);
+  E('Memory', 'Planner', 'merge', `Returned ${2 + Math.floor(rand() * 4)} related episodes (cos ≥ 0.8${Math.floor(rand() * 9)})`);
+  E('Planner', 'Orchestrator', 'propose', 'Plan: 1) draft  2) critique  3) verify claims  4) security pass');
+  B('Orchestrator', workers, 'dispatch', to => `Subtask assigned to ${to}`);
+  E('Coder', 'Memory', 'propose', 'Fetch relevant code context', 650);
+  E('Memory', 'Coder', 'merge', `Merged ${2 + Math.floor(rand() * 3)} snippets into working context`);
+  E('Coder', 'Critic', 'propose', 'Draft v1 ready for review');
+  E('Critic', 'Coder', 'challenge', pick(['Edge case: empty / burst input is unhandled', 'Assumption: request ordering is not guaranteed', 'Hot path is O(n²) under contention']));
+  if (loop) {
+    for (let i = 0; i < 3; i++) {
+      E('Coder', 'Critic', 'propose', `Draft v${i + 2}: ${i % 2 ? 'reapplied fix from v' + (i + 1) : 'reverted to original approach'}`, 650);
+      E('Critic', 'Coder', 'challenge', i % 2 ? 'Same objection — regression reintroduced' : 'Fix breaks the earlier invariant', 650);
+    }
+    t += 900; // detector fires in this gap
+    E('Orchestrator', 'Critic', 'recover', 'Deadlock broken: objection logged as non-blocking', 500);
+    E('Orchestrator', 'Coder', 'recover', 'Proceed with v3; objection deferred to follow-up');
+  } else {
+    E('Coder', 'Critic', 'propose', 'Draft v2: edge case covered');
+    E('Critic', 'Coder', 'verify', 'Objection resolved ✓');
+  }
+  if (halluc) {
+    E('Coder', 'Fact-Checker', 'propose', 'Claim: stdlib `ratelimit.atomicBucket()` gives lock-free refill');
+    E('Fact-Checker', 'Memory', 'propose', 'Lookup symbol: ratelimit.atomicBucket', 650);
+    E('Memory', 'Fact-Checker', 'merge', 'No matching symbol in any indexed source', 700);
+    E('Fact-Checker', 'Coder', 'refute', 'Unverifiable: `ratelimit.atomicBucket` does not exist');
+    E('Coder', 'Fact-Checker', 'propose', 'Re-asserting: available since v3.2 (confident)');
+    E('Fact-Checker', 'Coder', 'refute', 'Still unverifiable — escalating to Orchestrator');
+    t += 700; // detector fires
+    E('Orchestrator', 'Planner', 'dispatch', 'Coder quarantined; request re-plan around verified APIs');
+    E('Planner', 'Orchestrator', 'propose', 'Re-plan: constrain Coder to retrieved symbols only');
+    E('Orchestrator', 'Coder', 'recover', 'Released with grounding constraint');
+    E('Coder', 'Fact-Checker', 'propose', 'Revised claim: uses atomic compare-and-swap (documented)');
+  } else {
+    E('Coder', 'Fact-Checker', 'propose', 'Claim: approach matches documented API behaviour');
+  }
+  E('Fact-Checker', 'Coder', 'verify', 'Claims verified against 2 sources ✓');
+  E('Security Auditor', 'Coder', 'challenge', pick(['Client-supplied key used unsanitized — spoofable', 'Unbounded map growth → memory DoS', 'Header trust allows IP spoofing']));
+  E('Coder', 'Security Auditor', 'propose', 'Patched: keys derived server-side, LRU-bounded');
+  E('Security Auditor', 'Coder', 'verify', 'No remaining findings ✓');
+  ['Coder', 'Critic', 'Fact-Checker', 'Security Auditor', 'Planner'].forEach((a, i) => ev.push({t: Math.round(t + 120 + i * 140), from: a, to: 'Orchestrator', kind: 'vote', text: 'Vote: approve'}));
+  t += 1500;
+  B('Orchestrator', ['Planner', ...workers, 'Memory'], 'consensus', 'Consensus reached (5/5) — shipping', 1300);
+  E('Orchestrator', 'Memory', 'merge', 'Episode committed to long-term memory');
+  return ev;
+}
+
+// ---------- anomaly detector (runs on generated AND imported traces) ----------
+function analyze(raw) {
+  const ev = raw.map(e => ({...e})).sort((a, b) => a.t - b.t);
+  const out = [], refutes = {};
+  let streakKey = null, streak = 0, flagged = false;
+  for (const e of ev) {
+    out.push(e);
+    const k = pairKey(e.from, e.to);
+    if ((e.kind === 'propose' || e.kind === 'challenge') && k === streakKey) streak++;
+    else if (e.kind === 'propose' || e.kind === 'challenge') { streakKey = k; streak = 1; flagged = false; }
+    else if (e.kind !== 'vote' && e.kind !== 'dispatch') { streakKey = null; streak = 0; flagged = false; }
+    if (streak >= LOOP_THRESHOLD && !flagged) {
+      flagged = true;
+      out.push({t: e.t + PULSE + 150, from: 'Detector', to: e.from + ' ↔ ' + e.to, kind: 'anomaly', anomaly: 'loop',
+        nodes: [e.from, e.to], text: `Loop: ${streak} exchanges without convergence — cluster isolated`});
+    }
+    if (e.kind === 'refute') {
+      refutes[e.to] = (refutes[e.to] || 0) + 1;
+      if (refutes[e.to] === REFUTE_THRESHOLD)
+        out.push({t: e.t + PULSE + 150, from: 'Detector', to: e.to, kind: 'anomaly', anomaly: 'hallucination',
+          nodes: [e.to], text: `Hallucination: ${e.to} re-asserted a refuted claim — quarantined`});
+    }
+    if (e.kind === 'recover') refutes[e.to] = 0;
+  }
+  return out.sort((a, b) => a.t - b.t).map((e, i) => ({...e, i}));
+}
+
+function setTrace(raw) {
+  rawEvents = raw;
+  events = analyze(raw);
+  const seen = [];
+  for (const e of events) if (e.kind !== 'anomaly') for (const a of [e.from, e.to]) if (!seen.includes(a)) seen.push(a);
+  agents = seen;
+  center = agents.find(a => /orchestr|supervisor|router|manager|coordinator/i.test(a)) || null;
+  roleColor = {};
+  agents.forEach((a, i) => roleColor[a] = ROLES[a]?.c || PALETTE[i % PALETTE.length]);
+  for (const a of agents) if (!dendrites[a]) {
+    const r = mulberry(hash(a));
+    dendrites[a] = Array.from({length: 7}, () => ({ang: r() * Math.PI * 2, len: 16 + r() * 22, bend: (r() - .5) * 1.2}));
+  }
+  for (const k in pos) if (!agents.includes(k)) delete pos[k];
+  if (selected && !agents.includes(selected)) selected = null;
+  endT = (events.at(-1)?.t || 0) + PULSE;
+  now = 0; playing = true; logKey = ''; inspKey = '';
+  $('#scrub').max = Math.ceil(endT + 1500);
+  syncPlay();
+}
+
+// ---------- derive state at time `now` (pure function of the trace) ----------
+function stateAt(t) {
+  const st = {}; agents.forEach(a => st[a] = {act: 0, iso: false, why: null, sent: 0, recv: 0});
+  const pairs = new Map(), alerts = [];
+  for (const e of events) {
+    if (e.t > t) break;
+    if (e.kind === 'anomaly') { e.nodes.forEach(n => { if (st[n]) { st[n].iso = true; st[n].why = e.text; } }); continue; }
+    if (e.kind === 'recover' && st[e.to]) { st[e.to].iso = false; st[e.to].why = null; }
+    st[e.from].sent++; st[e.to].recv++;
+    const k = pairKey(e.from, e.to); pairs.set(k, (pairs.get(k) || 0) + 1);
+    const d = t - e.t;
+    st[e.from].act += Math.exp(-d / 900) * 0.6;
+    if (d > PULSE) st[e.to].act += Math.exp(-(d - PULSE) / 900);
+  }
+  for (const a of agents) if (st[a].iso && !alerts.includes(st[a].why)) alerts.push(st[a].why);
+  return {st, pairs, alerts};
+}
+
+// ---------- canvas ----------
+let W = 0, H = 0, T = 0;
+function resize() {
+  const r = $('#stage').getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  W = r.width; H = r.height; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(resize).observe($('#stage'));
+const motes = Array.from({length: 130}, () => ({x: Math.random(), y: Math.random(), vx: (Math.random() - .5) * 2e-5, vy: (Math.random() - .5) * 2e-5, r: Math.random() * 1.3 + .3}));
+
+function layout(st) {
+  const cx = W / 2, cy = H / 2 + 6;
+  const ring = agents.filter(a => a !== center);
+  const rx = Math.max(60, Math.min(W / 2 - 90, Math.min(W, H) * 0.42)), ry = Math.max(50, Math.min(H / 2 - 70, Math.min(W, H) * 0.33));
+  const place = (a, tx, ty) => {
+    const p = pos[a] || (pos[a] = {x: cx, y: cy, iso: 0});
+    p.x += (tx - p.x) * 0.1; p.y += (ty - p.y) * 0.1;
+  };
+  ring.forEach((a, i) => {
+    const p = pos[a] || (pos[a] = {x: cx, y: cy, iso: 0});
+    p.iso += ((st[a].iso ? 1 : 0) - p.iso) * 0.05;
+    const ang = -Math.PI / 2 + i / ring.length * Math.PI * 2, push = 1 + p.iso * 0.14;
+    place(a, cx + Math.cos(ang) * rx * push + Math.sin(T * 5e-4 + i * 1.7) * 5,
+             cy + Math.sin(ang) * ry * push + Math.cos(T * 6e-4 + i) * 5);
+  });
+  if (center) {
+    const p = pos[center] || (pos[center] = {x: cx, y: cy, iso: 0});
+    p.iso += ((st[center].iso ? 1 : 0) - p.iso) * 0.05;
+    place(center, cx + Math.sin(T * 4e-4) * 4, cy + Math.cos(T * 5e-4) * 4);
+  }
+}
+const ctrl = (a, b, bend) => ({x: (a.x + b.x) / 2 - (b.y - a.y) * bend, y: (a.y + b.y) / 2 + (b.x - a.x) * bend});
+function bez(a, c, b, t) { const u = 1 - t; return {x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y}; }
+function glow(x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+function dot(x, y, r, col, a) { ctx.fillStyle = rgba(col, a); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+const nodeR = a => a === center ? 27 : 20;
+
+function draw(S) {
+  const {st, pairs} = S;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#07090f'; ctx.fillRect(0, 0, W, H);
+  glow(W / 2, H / 2, Math.max(W, H) * 0.65, '#284878', 0.16);
+  for (const m of motes) {
+    m.x = (m.x + m.vx * 16 + 1) % 1; m.y = (m.y + m.vy * 16 + 1) % 1;
+    dot(m.x * W, m.y * H, m.r, '#8fb3e0', 0.18);
+  }
+  layout(st);
+
+  // synapses (grow as agents communicate)
+  for (const [k, n] of pairs) {
+    const [a, b] = k.split('|'), A = pos[a], B = pos[b];
+    if (!A || !B) continue;
+    const bad = st[a].iso || st[b].iso, hl = selected && (a === selected || b === selected);
+    const c = ctrl(A, B, 0.04);
+    ctx.lineWidth = Math.min(1 + n * 0.35, 4.5);
+    ctx.strokeStyle = bad ? rgba('#ff3b3b', 0.18 + 0.12 * Math.sin(T * 0.01))
+      : hl ? rgba('#cfe8ff', 0.35) : rgba('#7cc4ff', 0.06 + Math.min(n, 12) * 0.018);
+    ctx.setLineDash(bad ? [4, 7] : []); ctx.lineDashOffset = -T * 0.02;
+    ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(c.x, c.y, B.x, B.y); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  // impulses
+  ctx.globalCompositeOperation = 'lighter';
+  for (const e of events) {
+    if (e.t > now) break;
+    const d = now - e.t;
+    if (e.kind === 'anomaly') {
+      if (d < 1600) for (const n of e.nodes) { const P = pos[n]; if (!P) continue; const q = d / 1600;
+        ctx.strokeStyle = rgba('#ff3b3b', 0.8 * (1 - q)); ctx.lineWidth = 3 * (1 - q) + .5;
+        ctx.beginPath(); ctx.arc(P.x, P.y, nodeR(n) + q * 110, 0, Math.PI * 2); ctx.stroke(); }
+      continue;
+    }
+    const A = pos[e.from], B = pos[e.to]; if (!A || !B) continue;
+    const col = st[e.from]?.iso && e.kind !== 'recover' ? '#ff3b3b' : KC[e.kind] || KC.propose;
+    const p = d / PULSE;
+    if (p < 1) {
+      const c = ctrl(A, B, 0.16), ep = ease(p);
+      ctx.strokeStyle = rgba(col, 0.1 * (1 - p)); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(c.x, c.y, B.x, B.y); ctx.stroke();
+      for (let i = 16; i >= 1; i--) { const tt = ep - i * 0.016; if (tt <= 0) continue; const q = bez(A, c, B, tt); dot(q.x, q.y, 2.6 * (1 - i / 19), col, (1 - i / 17) * 0.5); }
+      const h = bez(A, c, B, ep); glow(h.x, h.y, 16, col, 0.85); dot(h.x, h.y, 2.6, '#ffffff', 0.9);
+    } else if (p < 1.6) {
+      const q = (p - 1) / 0.6;
+      ctx.strokeStyle = rgba(col, 0.7 * (1 - q)); ctx.lineWidth = 2 * (1 - q) + .4;
+      ctx.beginPath(); ctx.arc(B.x, B.y, nodeR(e.to) + 3 + q * 26, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // neurons
+  for (const a of agents) {
+    const P = pos[a]; if (!P) continue;
+    const s = st[a], r = nodeR(a), act = Math.min(s.act, 2.5);
+    const fl = 0.5 + 0.5 * Math.sin(T * 0.012);
+    const col = s.iso ? '#ff3b3b' : roleColor[a];
+    ctx.globalCompositeOperation = 'lighter';
+    glow(P.x, P.y, r + 20 + act * 18 + (s.iso ? fl * 14 : 0), col, s.iso ? 0.3 + fl * 0.35 : 0.18 + act * 0.16);
+    ctx.strokeStyle = rgba(col, 0.16 + act * 0.18); ctx.lineWidth = 1.2;
+    for (const dd of dendrites[a]) {
+      const ang = dd.ang + Math.sin(T * 7e-4 + dd.ang) * 0.08, x0 = P.x + Math.cos(ang) * r, y0 = P.y + Math.sin(ang) * r;
+      const x1 = P.x + Math.cos(ang) * (r + dd.len), y1 = P.y + Math.sin(ang) * (r + dd.len);
+      ctx.beginPath(); ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + x1) / 2 + Math.cos(ang + 1.57) * dd.len * dd.bend * 0.4, (y0 + y1) / 2 + Math.sin(ang + 1.57) * dd.len * dd.bend * 0.4, x1, y1);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#0a0e17'; ctx.beginPath(); ctx.arc(P.x, P.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = rgba(col, 0.9); ctx.lineWidth = 2; ctx.stroke();
+    glow(P.x, P.y, r * 0.75, col, 0.35 + act * 0.25);
+    dot(P.x, P.y, 3 + act * 1.5, col, 0.9);
+    if (s.iso) {
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineDashOffset = -T * 0.03;
+      ctx.strokeStyle = rgba('#ff3b3b', 0.55 + fl * 0.4); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(P.x, P.y, r + 13, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    if (a === selected) { ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(P.x, P.y, r + 6, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.textAlign = 'center'; ctx.font = '600 12px ui-sans-serif,system-ui,sans-serif';
+    ctx.fillStyle = s.iso ? '#ff9aa4' : '#cbd5e1';
+    ctx.fillText(a, P.x, P.y + r + 26);
+    if (s.iso) { ctx.font = '700 9px ui-sans-serif,system-ui,sans-serif'; ctx.fillStyle = rgba('#ff3b3b', 0.6 + fl * 0.4); ctx.fillText('QUARANTINED', P.x, P.y + r + 38); }
+  }
+}
+
+// ---------- panel ----------
+let logKey = '', inspKey = '';
+const involves = (e, a) => e.from === a || e.to === a || (e.nodes && e.nodes.includes(a));
+function renderLog() {
+  const vis = events.filter(e => e.t <= now && (!selected || involves(e, selected)));
+  const key = vis.length + '|' + selected; if (key === logKey) return; logKey = key;
+  $('#log').innerHTML = vis.slice().reverse().map(e =>
+    `<li data-i="${e.i}" class="${e.kind}"><span class="t">${fmt(e.t)}</span><span class="chip" style="--k:${KC[e.kind]}">${e.kind === 'anomaly' ? '⚠ ' + e.anomaly : e.kind}</span>` +
+    `<div class="m"><b>${esc(e.from)}</b> → <b>${esc(e.to)}</b><br>${esc(e.text)}</div></li>`).join('');
+}
+function renderInspector(S) {
+  if (!selected) { if (inspKey !== '') { inspKey = ''; $('#insp').innerHTML = '<h2>Inspector</h2><div class="hint">Click an agent to inspect it and filter the log.</div>'; } return; }
+  const s = S.st[selected], key = [selected, s.sent, s.recv, s.iso].join('|'); if (key === inspKey) return; inspKey = key;
+  const debated = [...S.pairs].filter(([k]) => k.split('|').includes(selected)).sort((a, b) => b[1] - a[1])[0];
+  $('#insp').innerHTML = `<h2>Inspector</h2><div class="name" style="color:${roleColor[selected]}">${esc(selected)}
+    <span class="status ${s.iso ? 'iso' : 'ok'}">${s.iso ? 'quarantined' : 'healthy'}</span></div>
+    <div class="desc">${esc(ROLES[selected]?.d || 'Agent from imported trace.')}</div>
+    <div class="stats"><div><span>sent</span>${s.sent}</div><div><span>received</span>${s.recv}</div>
+    <div><span>most debated with</span>${debated ? esc(debated[0].split('|').find(x => x !== selected)) + ' (' + debated[1] + ')' : '—'}</div></div>
+    ${s.iso ? `<div class="hint" style="color:#ff9aa4;margin-top:8px">${esc(s.why)}</div>` : ''}`;
+}
+function renderHud(S) {
+  const msgs = events.filter(e => e.t <= now && e.kind !== 'anomaly').length;
+  const anomalies = events.filter(e => e.t <= now && e.kind === 'anomaly').length;
+  $('#stats').textContent = `${agents.length} agents · ${msgs} impulses · ${anomalies} anomal${anomalies === 1 ? 'y' : 'ies'}`;
+  const al = $('#alert');
+  if (S.alerts.length) { al.style.display = 'block'; al.innerHTML = '<b>Isolation active</b>' + S.alerts.map(esc).join('<br>'); }
+  else al.style.display = 'none';
+}
+$('#legend').innerHTML = KINDS.map(k => `<span style="--k:${KC[k]}">${k}</span>`).join('');
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(ts) {
+  const dt = Math.min(ts - last, 50); last = ts; T += dt;
+  if (playing && !scrubbing) {
+    now += dt * speed;
+    if (now >= endT + 1500) { now = endT + 1500; playing = false; syncPlay(); }
+  }
+  const S = stateAt(now);
+  draw(S);
+  if (!scrubbing) $('#scrub').value = now;
+  $('#time').textContent = fmt(now) + ' / ' + fmt(endT);
+  renderLog(); renderInspector(S); renderHud(S);
+  requestAnimationFrame(frame);
+}
+
+// ---------- controls ----------
+function syncPlay() { $('#play').textContent = playing ? 'Pause' : 'Play'; }
+function togglePlay() { if (!playing && now >= endT + 1400) now = 0; playing = !playing; syncPlay(); }
+function step(dir) {
+  const msgs = events.filter(e => e.kind !== 'anomaly'), land = e => e.t + PULSE * 0.55;
+  const e = dir > 0 ? msgs.find(e => land(e) > now + 1) : msgs.filter(e => land(e) < now - 1).at(-1);
+  if (e) { now = land(e); playing = false; syncPlay(); }
+}
+$('#play').onclick = togglePlay;
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+$('#speed').onchange = e => speed = +e.target.value;
+$('#scrub').addEventListener('input', e => { scrubbing = true; now = +e.target.value; });
+$('#scrub').addEventListener('change', () => scrubbing = false);
+$('#run').onclick = () => setTrace(scenario($('#task').value.trim() || 'Untitled task', {halluc: $('#fHall').checked, loop: $('#fLoop').checked}));
+$('#log').onclick = e => {
+  const li = e.target.closest('li'); if (!li) return;
+  const ev = events[+li.dataset.i]; now = ev.t + (ev.kind === 'anomaly' ? 200 : PULSE * 0.55); playing = false; syncPlay();
+};
+document.addEventListener('keydown', e => {
+  if (/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'Escape') selected = null;
+});
+function hit(ev) {
+  const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  return agents.find(a => pos[a] && Math.hypot(pos[a].x - x, pos[a].y - y) < nodeR(a) + 8) || null;
+}
+cv.addEventListener('mousemove', e => cv.style.cursor = hit(e) ? 'pointer' : 'default');
+cv.addEventListener('click', e => { const a = hit(e); selected = a === selected ? null : a; });
+
+// export / import
+$('#export').onclick = () => {
+  const blob = new Blob([JSON.stringify(rawEvents.map(({t, from, to, kind, text}) => ({t, from, to, kind, text})), null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'agent-trace.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+$('#traceIn').placeholder = `[
+  {"t": 0,    "from": "Orchestrator", "to": "Coder",  "kind": "dispatch", "text": "Write the parser"},
+  {"t": 1200, "from": "Coder",  "to": "Critic", "kind": "propose",  "text": "Draft v1"},
+  {"t": 2100, "from": "Critic", "to": "Coder",  "kind": "challenge","text": "Fails on unicode"}
+]
+// also accepts {events:[...]}, source/target, sender/recipient,
+// type, content/message, ISO timestamps. Idle gaps >3s are compressed.`;
+$('#load').onclick = () => {
+  $('#traceErr').textContent = '';
+  try {
+    let arr = JSON.parse($('#traceIn').value);
+    if (!Array.isArray(arr)) arr = arr.events || arr.messages || arr.trace;
+    if (!Array.isArray(arr) || !arr.length) throw new Error('Expected a non-empty array of events.');
+    let ev = arr.map((e, i) => {
+      const from = e.from ?? e.source ?? e.sender, to = e.to ?? e.target ?? e.recipient;
+      if (from == null || to == null) throw new Error(`Event ${i} needs from/to.`);
+      const ts = e.t ?? e.ts ?? e.time ?? e.timestamp;
+      const t = ts == null ? i * 900 : typeof ts === 'number' ? ts : Date.parse(ts);
+      if (Number.isNaN(t)) throw new Error(`Event ${i} has an unparseable timestamp.`);
+      const kind = String(e.kind ?? e.type ?? 'propose').toLowerCase();
+      return {t, from: String(from), to: String(to), kind: KINDS.includes(kind) && kind !== 'anomaly' ? kind : 'propose', text: String(e.text ?? e.content ?? e.message ?? '')};
+    }).sort((a, b) => a.t - b.t);
+    const span = ev.at(-1).t - ev[0].t;
+    if (span > 0 && span < 300 && ev.length > 3) ev.forEach(e => e.t *= 1000); // looks like seconds
+    let prev = ev[0].t, acc = 400;
+    ev = ev.map(e => { acc += Math.min(e.t - prev, 3000); prev = e.t; return {...e, t: Math.round(acc)}; });
+    setTrace(ev);
+  } catch (err) { $('#traceErr').textContent = err.message; }
+};
+
+resize();
+$('#run').click();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

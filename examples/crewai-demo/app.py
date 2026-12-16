@@ -1,8 +1,8 @@
-"""A small CrewAI app (hierarchical process), instrumented with OpenTelemetry, for testing agent-shadow.
+"""A small CrewAI app (hierarchical process), instrumented with OpenTelemetry, for testing shadowcortex.
 
 A manager agent delegates to a researcher, a coder and a reviewer, all on Claude Haiku. Tools are in-memory fakes
 (note lookup, an in-memory "file" store, a rule-based test runner), so the agents can't touch your files, the network
-or a shell. CrewAI's own anonymous telemetry is switched off: traces go only to agent-shadow's local receiver.
+or a shell. CrewAI's own anonymous telemetry is switched off: traces go only to shadowcortex's local receiver.
 
     uv run --python 3.12 --with-requirements requirements.txt app.py [--tasks 2] [--flaky]
 """

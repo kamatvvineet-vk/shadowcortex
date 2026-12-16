@@ -1,4 +1,4 @@
-// `agent-shadow mcp`: a read-only MCP server (stdio) that lets agents look up lessons from past runs before they
+// `shadowcortex mcp`: a read-only MCP server (stdio) that lets agents look up lessons from past runs before they
 // repeat a mistake. It serves the same content-free statistics and suggested fixes as the Report and Runs pages:
 // names, counts, rates and advice, never prompts or file contents. Agents that don't call it are unaffected.
 //
@@ -72,7 +72,7 @@ export async function handle(msg: Json, data: LessonData): Promise<Json | null> 
   switch (method) {
     case 'initialize': return ok({
       protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : LATEST,
-      capabilities: {tools: {listChanged: false}}, serverInfo: {name: 'agent-shadow-lessons', version: VERSION},
+      capabilities: {tools: {listChanged: false}}, serverInfo: {name: 'shadowcortex-lessons', version: VERSION},
       instructions: 'Read-only lessons from past agent sessions and runs on this machine. Call pitfalls before starting work in a project or app.'});
     case 'ping': return ok({});
     case 'tools/list': return ok({tools: TOOLS});

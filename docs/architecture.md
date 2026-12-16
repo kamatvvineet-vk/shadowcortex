@@ -36,7 +36,7 @@
 | 2 | Claude Code adapter: tail `~/.claude/projects/*.jsonl` read-only; Live mode over SSE | done; subagents verified on real background-agent logs (exact binding via `meta.json` / launch result) |
 | 3 | OpenTelemetry receiver (OTLP/HTTP protobuf + JSON; GenAI conventions + OpenInference) | done; verified on real LangGraph, OpenAI Agents SDK and CrewAI apps (Claude Haiku) |
 | 4 | Shared files as stigmergy nodes (two agents touching one file = indirect link) | done for Claude Code |
-| 5 | Tool-sequence habits (read → edit → test) for single-agent sessions | done: `agent-shadow report` / Report page |
+| 5 | Tool-sequence habits (read → edit → test) for single-agent sessions | done: `shadowcortex report` / Report page |
 | 6 | Run history + route/cost analysis for OpenTelemetry sources (stored runs, routes, per-agent cost, outliers) | done: Runs page |
 | 7 | Alerts (desktop / webhook) when a detector or outlier fires | done (`--alerts`, `--alert-webhook`) |
 | 8 | Suggested fixes (human-applied); read-only lessons MCP server | done. Scope stays monitoring, tracing and feedback: agent self-learning is out of scope |

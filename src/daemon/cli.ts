@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// agent-shadow: serves the viewer locally. Live sources (Claude Code logs, OpenTelemetry) plug in here next.
+// shadowcortex: serves the viewer locally. Live sources (Claude Code logs, OpenTelemetry) plug in here next.
 import {parseArgs} from 'node:util';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -36,11 +36,11 @@ const {values, positionals} = parseArgs({allowPositionals: true, options: {
 }});
 
 if (values.help) {
-  console.log(`Usage: agent-shadow [options]
-       agent-shadow report [--out <file>] [--json]
-       agent-shadow mcp     (read-only MCP server on stdio: lessons from past runs for agents)
+  console.log(`Usage: shadowcortex [options]
+       shadowcortex report [--out <file>] [--json]
+       shadowcortex mcp     (read-only MCP server on stdio: lessons from past runs for agents)
 
-Serves the Swarm Cortex viewer on http://127.0.0.1:<port>/ (loopback only) and streams Claude Code
+Serves the shadowcortex viewer on http://127.0.0.1:<port>/ (loopback only) and streams Claude Code
 sessions to it. Session logs are only ever read, never modified. Also receives OpenTelemetry traces
 from agent frameworks at http://127.0.0.1:<port>/v1/traces (OTLP/HTTP; kept in memory only).
 
@@ -103,7 +103,7 @@ const server = await startServer({root, port, routes}).catch((e: NodeJS.ErrnoExc
   process.exit(1);
 });
 const addr = server.address();
-console.log(`Swarm Cortex viewer: http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : port}/`);
+console.log(`shadowcortex viewer: http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : port}/`);
 console.log(`Reading Claude Code sessions (read-only) from ${claudeDir}${values.redact ? ', file paths redacted' : ''}`);
 console.log(`Receiving OpenTelemetry traces: OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:${port}  (OTLP/HTTP, protobuf or JSON)`);
 console.log(store ? `Keeping received runs (content-free) in ${store.dir} for ${store.retentionDays} days` : 'Received runs are kept in memory only');

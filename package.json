@@ -1,5 +1,5 @@
 {
-  "name": "agent-shadow",
+  "name": "shadowcortex",
   "version": "0.1.0",
   "description": "Shadow observer for multi-agent systems: replays agent activity as a living brain, detects failure patterns and mines recurring habits, without touching the system it watches.",
   "license": "MIT",
@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "bin": {
-    "agent-shadow": "dist/daemon/cli.js"
+    "shadowcortex": "dist/daemon/cli.js"
   },
   "files": [
     "dist"

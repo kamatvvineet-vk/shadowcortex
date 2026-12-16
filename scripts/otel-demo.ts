@@ -75,7 +75,7 @@ const timer = setInterval(async () => {
       const r = await fetch(values.endpoint + '/v1/traces', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(json(batch))});
       if (!r.ok) console.error(`export failed: HTTP ${r.status} ${await r.text()}`);
       sent += batch.length;
-    } catch (e) { console.error(`export failed: ${(e as Error).message} (is the agent-shadow server running?)`); }
+    } catch (e) { console.error(`export failed: ${(e as Error).message} (is the shadowcortex server running?)`); }
   }
   if (!queue.length) { clearInterval(timer); console.log(`Done: ${sent} spans sent.`); }
 }, 500);

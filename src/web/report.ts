@@ -86,4 +86,4 @@ function render(r: Report) {
 void renderSuggestions($('#suggestions'), 'claude');
 fetch('/api/claude/report').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<Report>; })
   .then(render)
-  .catch(e => { $('#meta').textContent = `Could not build the report: ${(e as Error).message}. Is the agent-shadow server running?`; });
+  .catch(e => { $('#meta').textContent = `Could not build the report: ${(e as Error).message}. Is the shadowcortex server running?`; });

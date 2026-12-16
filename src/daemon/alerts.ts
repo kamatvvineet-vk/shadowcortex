@@ -35,7 +35,7 @@ export class Alerter {
     if (!opts.sinks && opts.desktop && process.platform === 'darwin') {
       this.channels.push('macOS notifications');
       this.sinks.push(a => new Promise<void>((resolve, reject) => execFile('osascript',
-        ['-e', `display notification ${appleString(a.text)} with title ${appleString('agent-shadow: ' + a.title)}`],
+        ['-e', `display notification ${appleString(a.text)} with title ${appleString('shadowcortex: ' + a.title)}`],
         {timeout: 5000}, err => err ? reject(err) : resolve())));
     }
     if (!opts.sinks && opts.webhook) {

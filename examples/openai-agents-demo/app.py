@@ -1,11 +1,11 @@
-"""A small OpenAI Agents SDK app (manager pattern), instrumented with OpenTelemetry, for testing agent-shadow.
+"""A small OpenAI Agents SDK app (manager pattern), instrumented with OpenTelemetry, for testing shadowcortex.
 
 An orchestrator calls three agents as tools: a researcher, a coder and a reviewer, all on Claude Haiku through the
 SDK's LiteLLM extension. Tools are in-memory fakes (note lookup, an in-memory "file" store, a rule-based test runner),
 so the agents can't touch your files, the network or a shell.
 
 The SDK exports traces to OpenAI's servers by default. This app replaces that exporter: traces go only to
-agent-shadow's local receiver.
+shadowcortex's local receiver.
 
     uv run --python 3.12 --with-requirements requirements.txt app.py [--tasks 3] [--flaky]
 """

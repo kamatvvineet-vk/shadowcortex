@@ -1,12 +1,12 @@
-// `agent-shadow report`: the cross-session report in the terminal, saved as JSON outside the repo.
+// `shadowcortex report`: the cross-session report in the terminal, saved as JSON outside the repo.
 // The report holds file paths and project names from your machine, so it is written with owner-only permissions
-// to ~/.agent-shadow/ by default and never anywhere it could be committed by accident.
+// to ~/.shadowcortex/ by default and never anywhere it could be committed by accident.
 import {mkdir, writeFile} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {reportFromDir, type Report, type Tokens} from '../sources/claude-code/report.ts';
 
-export const defaultReportPath = () => join(homedir(), '.agent-shadow', 'report.json');
+export const defaultReportPath = () => join(homedir(), '.shadowcortex', 'report.json');
 
 const num = (n: number) => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
 const hours = (ms: number) => ms >= 3.6e6 ? (ms / 3.6e6).toFixed(1) + ' h' : Math.round(ms / 6e4) + ' min';

@@ -1,8 +1,8 @@
-"""A small LangGraph multi-agent app, instrumented with OpenTelemetry, for testing agent-shadow on real traces.
+"""A small LangGraph multi-agent app, instrumented with OpenTelemetry, for testing shadowcortex on real traces.
 
 A supervisor routes each task between three workers (researcher, coder, reviewer), all on Claude Haiku.
 The tools are fakes that run in memory (note lookup, an in-memory "file" store, a rule-based test runner),
-so the agents can't touch your files, the network or a shell. Traces go to agent-shadow's OTLP receiver.
+so the agents can't touch your files, the network or a shell. Traces go to shadowcortex's OTLP receiver.
 
     uv run --python 3.12 --with-requirements requirements.txt app.py [--tasks 3]
 
@@ -139,7 +139,7 @@ def route(state: State) -> Literal["researcher", "coder", "reviewer", "__end__"]
 
 # Tool failures go back to the model as error results instead of halting the run (LangChain 1.x create_agent doesn't
 # catch them by default). The exception still happens inside the tool, so its trace span keeps the error status,
-# which is what lets agent-shadow see failures and retry loops. These are our own fake tools: messages are safe to show.
+# which is what lets shadowcortex see failures and retry loops. These are our own fake tools: messages are safe to show.
 TOOL_ERRORS = ToolErrorMiddleware(on_error=lambda e, _request: f"{type(e).__name__}: {e}")
 
 

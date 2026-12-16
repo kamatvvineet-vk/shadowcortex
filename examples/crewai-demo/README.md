@@ -1,7 +1,7 @@
-# CrewAI demo (real traces for agent-shadow)
+# CrewAI demo (real traces for shadowcortex)
 
 A hierarchical crew: a manager delegates to a researcher, a coder and a reviewer, on Claude Haiku. Instrumented with
-OpenInference. CrewAI's anonymous telemetry is switched off, so traces go only to agent-shadow's local receiver.
+OpenInference. CrewAI's anonymous telemetry is switched off, so traces go only to shadowcortex's local receiver.
 Tools are in-memory fakes.
 
 ```sh

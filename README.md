@@ -1,4 +1,4 @@
-# agent-shadow
+# shadowcortex
 
 A shadow observer for multi-agent systems. It shows agent activity as a living brain you can replay, finds failure
 patterns, and mines recurring habits. It never touches the system it watches: it only reads what that system
@@ -102,7 +102,7 @@ silence), not step by step.
 
 #### Agent runs
 
-Completed runs are kept in `~/.agent-shadow/otel/` (content-free spans, owner-only, 14 days by default; see
+Completed runs are kept in `~/.shadowcortex/otel/` (content-free spans, owner-only, 14 days by default; see
 `--otel-dir`, `--otel-retention`, `--no-otel-store`) and reloaded when the server starts. **Runs** in the viewer
 (`/web/runs.html`) summarises them:
 
@@ -122,7 +122,7 @@ Each comes with a snippet to copy. Nothing is applied for you.
 Agents can also look these lessons up themselves through a read-only **MCP server**:
 
 ```sh
-claude mcp add agent-shadow-lessons -- node /path/to/agent-shadow/dist/daemon/cli.js mcp
+claude mcp add shadowcortex-lessons -- node /path/to/shadowcortex/dist/daemon/cli.js mcp
 ```
 
 Tools: `pitfalls` (known pitfalls and fixes for a project or app), `past_runs` (usual routes, cost, failure rates and
@@ -147,7 +147,7 @@ names off this machine.
 ### Cross-session report
 
 ```sh
-npx agent-shadow report          # summary in the terminal
+npx shadowcortex report          # summary in the terminal
 ```
 
 Or open **Report** in the viewer (`/web/report.html`). It covers every local session: active time, token usage by
@@ -156,7 +156,7 @@ model (each response counted once), tool calls and failure rates, retry loops, f
 candidates for a command, script or skill.
 
 The report is built on your machine from metadata only (no prompts, replies or file contents). It is saved to
-`~/.agent-shadow/report.json` with owner-only permissions, outside any repository. It contains your local paths and
+`~/.shadowcortex/report.json` with owner-only permissions, outside any repository. It contains your local paths and
 project names, so don't commit or share it.
 
 ### Viewer URL parameters

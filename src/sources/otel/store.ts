@@ -7,7 +7,7 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {scrub, type Span} from './otlp.ts';
 
-export const defaultOtelDir = () => join(homedir(), '.agent-shadow', 'otel');
+export const defaultOtelDir = () => join(homedir(), '.shadowcortex', 'otel');
 export interface StoreOptions { dir?: string; retentionDays?: number; maxBytes?: number }
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);

@@ -92,4 +92,4 @@ fetch('/api/alerts').then(r => r.ok ? r.json() as Promise<AlertList> : null).the
 
 fetch('/api/otel/runs').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<RunsReport>; })
   .then(render)
-  .catch(e => { $('#meta').textContent = `Could not load runs: ${(e as Error).message}. Is the agent-shadow server running?`; });
+  .catch(e => { $('#meta').textContent = `Could not load runs: ${(e as Error).message}. Is the shadowcortex server running?`; });

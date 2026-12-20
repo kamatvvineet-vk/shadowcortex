@@ -12,7 +12,11 @@ tokens went, and suggests fixes for you to apply.
   responses or file contents. No telemetry.
 - **No runtime dependencies.** Node.js and a browser.
 
-<!-- demo video goes here: drag the file into the editor on github.com -->
+
+
+https://github.com/user-attachments/assets/396f53a5-7901-40dd-80b4-29cb7cbffeed
+
+
 
 > **Status: early (0.1).** Verified on Claude Code sessions (live and replay) and on real LangGraph, OpenAI Agents
 > SDK and CrewAI apps over OpenTelemetry. Not on npm yet, so run it from source for now. See

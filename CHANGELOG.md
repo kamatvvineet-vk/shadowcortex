@@ -2,7 +2,7 @@
 
 Notable changes to shadowcortex. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased (0.1.0)
+## 0.1.0 (2026-12-20)
 
 The first public version. The project was called agent-shadow during early development.
 

@@ -1,0 +1,15 @@
+name: Idea or new source
+description: Suggest a feature, a detector or another agent tool to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to see or find out about your agents?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: For a new source, say where the tool writes its logs or how it exports traces. Please use made-up examples, not real logs.

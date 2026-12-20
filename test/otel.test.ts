@@ -6,6 +6,7 @@ import {OtelConverter, TraceBuffer} from '../src/sources/otel/convert.ts';
 import {OtelLive} from '../src/sources/otel/live.ts';
 import {otelRoutes} from '../src/daemon/otel-routes.ts';
 import {startServer} from '../src/daemon/server.ts';
+import {request} from 'node:http';
 import {analyze, agentLabel, type Trace} from '../src/core/index.ts';
 
 // ---------- a small multi-agent run, as GenAI-convention spans ----------
@@ -135,6 +136,9 @@ test('otel: HTTP receiver accepts gzip protobuf and JSON, refuses cross-site req
     assert.equal(r.status, 200);
     r = await fetch(url + '/v1/traces', {method: 'POST', headers: {'content-type': 'application/json', origin: 'https://evil.example'}, body: '{}'});
     assert.equal(r.status, 403);
+    const viaHost = (host: string) => new Promise<number>((ok, fail) => request({port, path: '/v1/traces', method: 'POST', headers: {host, 'content-type': 'application/json'}}, res => { res.resume(); ok(res.statusCode!); }).on('error', fail).end('{}'));
+    assert.equal(await viaHost(`rebind.example:${port}`), 403, 'DNS rebinding: a foreign Host name is refused');
+    assert.equal(await viaHost(`localhost:${port}`), 200);
     r = await fetch(url + '/v1/traces', {method: 'POST', headers: {'content-type': 'application/x-protobuf'}, body: Buffer.from([0x0a, 0xff])});
     assert.equal(r.status, 400, 'malformed payload is rejected, not fatal');
     live.flush(Date.now() + 1000);

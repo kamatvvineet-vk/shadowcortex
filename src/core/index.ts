@@ -4,3 +4,4 @@ export * from './detectors.ts';
 export * from './habits.ts';
 export * from './analyze.ts';
 export * from './simulate.ts';
+export * from './share.ts';

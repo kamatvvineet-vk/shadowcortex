@@ -7,6 +7,7 @@ import {traceBack, traceFwd, lineage, neighbors, shortestPath, type TraceResult}
 import {createCanvas2D} from './render/canvas2d.ts';
 import {createWebGL} from './render/webgl.ts';
 import {BACKDROP, DIAMOND, DISC, GLOW, RING, type Backend, type View} from './render/backend.ts';
+import {openExportDialog, readPayload} from './export.ts';
 import {$, esc, fmtT, fmtTok, rgba, TEAM_COL, KIND_COL, HL_COL, ANOM_NAMES, ANOM_COL, type HighlightKind} from './util.ts';
 
 const STEP = 420;           // ms per hop in the trace reveal animation
@@ -30,6 +31,15 @@ const FUZZ = () => fuzzOn ? 0.3 : 0;
 // data source: the simulator, or a Claude Code session streamed by the daemon
 let source = 'sim', stream: EventSource | null = null, live: Trace | null = null, liveDirty = false, follow = false;
 const isSim = () => source === 'sim';
+/** A replay file carries its trace; the viewer then runs without any server. */
+const REPLAY = readPayload();
+/** Export replay needs one run: the two combined views have no single run to save. */
+let runReady = false; // a single OpenTelemetry run has finished loading
+const syncExport = () => {
+  const b = $<HTMLButtonElement>('#exportReplay'), combined = source === 'recent' || source === 'otel', pending = source.startsWith('otel:') && !runReady;
+  b.disabled = combined || pending;
+  b.title = combined || pending ? combined ? 'Open a single session or run first. This view combines several.' : 'Waiting for the run to load.' : 'Save this run as one HTML file that replays offline. You review what it contains first.';
+};
 /** Brain view: nodes in anatomical regions by role, instead of team lobes. */
 const brainOn = () => brainPref[isSim() ? 'sim' : 'real'];
 let brainShape: Outline | null = null;
@@ -43,6 +53,7 @@ const colorOf = (i: AgentId) => { const t = G.agents[i].team; if (L?.brain && G.
 function simulate(s: number): Trace { return generate(s, {failures: $<HTMLInputElement>('#fail').checked, arch, target: size}); }
 
 function load(trace: Trace) {
+  syncExport();
   G = buildModel(trace, FUZZ());
   L = newLayout();
   sel = pathTo = focusMotif = focusRes = null; hl = null; hlKey = '';
@@ -75,13 +86,37 @@ async function listSessions() {
   sel.appendChild(o);
   sel.value = source;
 }
-function closeStream() { stream?.close(); stream = null; live = null; }
+let runError: string | null = null; // shown in #perf instead of the stats while a single run has failed to load
+function closeStream() { stream?.close(); stream = null; live = null; runError = null; }
+/** One OpenTelemetry run on its own: no live stream. */
+async function openRun(id: string) {
+  closeStream(); source = id;
+  const sel = $<HTMLSelectElement>('#source');
+  if (![...sel.options].some(o => o.value === id)) {
+    const o = document.createElement('option'); o.value = id; o.textContent = `OpenTelemetry run ${id.slice(5, 13)}`; sel.appendChild(o);
+  }
+  sel.value = id;
+  load({arch: 'empty', agents: [], events: [], endT: 0, groups: []}); // clear the view; the export button stays disabled until the run has loaded
+  runReady = false; syncExport();
+  const trace = await fetch(`/api/otel/run?id=${encodeURIComponent(id.slice(5))}`).then(r => r.ok ? r.json() as Promise<Trace> : null).catch(() => null);
+  if (source !== id) return; // the user picked something else meanwhile
+  if (!trace) { runError = 'That run is no longer available (only the latest 200 runs are kept).'; $('#perf').textContent = runError; return; }
+  follow = false; syncLive(); setSpeed(2); load(trace); runReady = true; syncExport(); autoCam = true; fit();
+}
+/** Playback speed for a newly opened source; a valid `?speed=` link parameter wins. */
+function setSpeed(fallback: number) {
+  const q = new URLSearchParams(location.search).get('speed');
+  const opts = [...$<HTMLSelectElement>('#speed').options].map(o => o.value);
+  speed = q !== null && opts.includes(q) ? +q : fallback;
+  $<HTMLSelectElement>('#speed').value = String(speed);
+}
 function openSession(id: string) {
+  if (id.startsWith('otel:')) { void openRun(id); return; }
   closeStream(); source = id; $<HTMLSelectElement>('#source').value = id;
   stream = new EventSource(id === 'otel' ? '/api/otel/live' : `/api/claude/live?session=${encodeURIComponent(id)}`);
   stream.addEventListener('snapshot', ev => {
     live = JSON.parse((ev as MessageEvent).data) as Trace;
-    speed = 8; $<HTMLSelectElement>('#speed').value = '8';
+    setSpeed(id === 'otel' ? 2 : 8); // agent runs are short; Claude Code sessions are long
     load(live);
     follow = true; syncLive(); jumpToEnd(); autoCam = true; fit();
   });
@@ -103,7 +138,7 @@ function applyLive() {
   buildStrip(); panelKey = {}; if (hl || sel != null) computeHL();
 }
 function jumpToEnd() { seek(now = G.endT); playing = false; syncPlay(); for (let i = 0; i < 120; i++) L.tick(S, now); }
-function syncLive() { const b = $('#live'); b.hidden = isSim(); b.classList.toggle('on', follow); b.textContent = follow ? '● Live' : '○ Live'; }
+function syncLive() { const b = $('#live'); b.hidden = isSim() || !!REPLAY; b.classList.toggle('on', follow); b.textContent = follow ? '● Live' : '○ Live'; }
 function resetReplay() { S = new Replay(G, {onBorn: (b, p) => L.place(b, p), onAnomaly: toast}); }
 function seek(t: number) {
   t = Math.max(0, Math.min(t, G.endT));
@@ -597,7 +632,12 @@ $('#fuzz').onclick = e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-f]'); if (!b || +b.dataset.f! === +fuzzOn) return;
   fuzzOn = b.dataset.f === '1'; focusMotif = null; reanalyze(G, FUZZ());
   document.querySelectorAll('#fuzz [data-f]').forEach(x => x.classList.toggle('on', x === b));
-  resetReplay(); S.quiet = true; seek(now); computeHL(true); panelKey = {}; renderCompare(); startLibrary();
+  resetReplay(); S.quiet = true; seek(now); computeHL(true); panelKey = {};
+  if (isSim()) { renderCompare(); startLibrary(); }
+};
+$('#exportReplay').onclick = () => {
+  const copy = structuredClone({arch: G.arch, agents: G.agents, events: G.events, endT: G.endT, groups: G.groups, detect: G.detect}) as Trace;
+  openExportDialog({trace: copy, sim: isSim(), brain: brainOn(), speed});
 };
 $('#export').onclick = () => {
   const data = {seed, arch: G.arch, groups: G.groups, agents: G.agents, events: G.events, endT: G.endT};
@@ -643,6 +683,7 @@ document.addEventListener('keydown', e => {
 // ---------------- main loop, perf meter, benchmark ----------------
 const perf = {fps: 60, draw: 0, last: performance.now()};
 function renderPerf() {
+  if (runError) { $('#perf').textContent = runError; return; }
   $('#perf').textContent = `${rend.kind === 'gl' ? 'WebGL' : 'Canvas 2D'} · ${Math.round(perf.fps)} fps · ${perf.draw.toFixed(1)} ms/frame drawing · ${edgesDrawn.toLocaleString()} synapses shown`;
 }
 let last = performance.now();
@@ -695,8 +736,15 @@ if (qp.has('brain')) brainPref.real = brainPref.sim = qp.get('brain') !== '0';
 if (qp.has('n')) { size = +qp.get('n')!; $<HTMLSelectElement>('#size').value = String(size); }
 if (qp.get('fuzzy') === '0') { fuzzOn = false; document.querySelectorAll<HTMLElement>('#fuzz [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === '0')); }
 setRenderer(qp.get('gl') === '0' ? '2d' : 'gl');
-loadSim(qp.has('seed') ? +qp.get('seed')! : seed);
-void listSessions().then(() => { const id = qp.get('session'); if (id) openSession(id); });
+setSpeed(speed);
+if (REPLAY) { // a shared replay file: its own trace, no simulator, no server
+  source = 'replay'; if (!qp.has('brain')) brainPref.real = REPLAY.brain; setSpeed(REPLAY.speed);
+  for (const id of ['#source', '#live', '#export', '#exportReplay', '#reportLink', '#runsLink', '#simCtl', '#simCtl2', '#arch']) $(id).hidden = true;
+  load(REPLAY.trace);
+} else {
+  loadSim(qp.has('seed') ? +qp.get('seed')! : seed);
+  void listSessions().then(() => { const id = qp.get('session'); if (id) openSession(id); });
+}
 fit();
 if (qp.has('t') || qp.has('bench')) {
   fastForward(qp.has('t') ? Math.min(+qp.get('t')! * 1000, G.endT) : G.peakT); playing = false; syncPlay();

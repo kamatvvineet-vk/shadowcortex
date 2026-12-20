@@ -17,7 +17,11 @@ export interface Agent {
   depth: number;
   /** Display name for named entities such as blackboards or shared files. */
   name?: string;
+  /** A shared model (LLM) node. role stays 'tool' so layout, habits and sharing treat it like any other tool node.
+   *  Calling it changes nothing, so it does not end a retry streak. Set by sources; absent = not a model. */
+  model?: boolean;
 }
+export const isModel = (a: Agent | undefined): boolean => a?.model === true;
 
 /** An agent was created by another agent. */
 export interface SpawnEvent { t: number; k: 'spawn'; a: AgentId; b: AgentId }

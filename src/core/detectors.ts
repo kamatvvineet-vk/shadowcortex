@@ -1,5 +1,5 @@
 // Failure-pattern detectors. Input is the event log only; nothing here knows how the log was produced.
-import {type Agent, type AgentId, type AnomalyEvent, type SwarmEvent, agentLabel, isReadOnlyTool, pairKey} from './events.ts';
+import {type Agent, type AgentId, type AnomalyEvent, type SwarmEvent, agentLabel, isModel, isReadOnlyTool, pairKey} from './events.ts';
 
 export interface DetectorOptions {
   /** Minimum size of a spawn-but-never-report chain to flag as runaway. */
@@ -80,7 +80,8 @@ export function detect(agents: Agent[], events: SwarmEvent[], endT: number, opts
   for (const e of events) {
     if (e.k !== 'msg') continue;
     const mine = byAgent.get(e.a);
-    const changes = e.kind === 'write' || e.kind === 'delegate' || (e.kind === 'call' && !isReadOnlyTool(agents[e.b]?.name ?? ''));
+    const to = agents[e.b];
+    const changes = e.kind === 'write' || e.kind === 'delegate' || (e.kind === 'call' && !isModel(to) && !isReadOnlyTool(to?.name ?? ''));
     if (mine && changes) // re-running the failing call itself keeps its own streak
       for (const k of [...mine]) if (!(e.kind === 'call' && e.sig && k.endsWith('|' + e.sig))) { errs.delete(k); loopFired.delete(k); mine.delete(k); }
     if (!e.sig) continue;

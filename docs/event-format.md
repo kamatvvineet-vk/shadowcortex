@@ -10,7 +10,7 @@ interface Trace {
   endT: number;
   groups: string[];    // names for Agent.team
 }
-interface Agent { id; role; team; parent; born; depth; name? }
+interface Agent { id; role; team; parent; born; depth; name?; model? }  // model: true marks a shared model node (role 'tool'); calls to it don't end a retry streak
 ```
 
 | Event | Fields | Meaning |

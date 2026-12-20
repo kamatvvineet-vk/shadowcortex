@@ -111,9 +111,9 @@ export class OtelConverter {
     if (id == null) this.callers.set(service, id = this.add({role: 'user', name: service, team: -1, parent: -1, born: t}, t));
     return id;
   }
-  private node(service: string, key: string, name: string, t: number) {
+  private node(service: string, key: string, name: string, t: number, model = false) {
     let id = this.shared.get(service + '|' + key);
-    if (id == null) this.shared.set(service + '|' + key, id = this.add({role: 'tool', name, team: this.team(service), parent: -1, born: t}, t));
+    if (id == null) this.shared.set(service + '|' + key, id = this.add({role: 'tool', name, team: this.team(service), parent: -1, born: t, ...(model ? {model: true} : {})}, t));
     return id;
   }
 
@@ -176,7 +176,7 @@ export class OtelConverter {
         this.msg(t0, owner, tool, 'call', tokIn(s), sig);
         this.msg(t1, tool, owner, s.error ? 'error' : 'result', tokOut(s), sig);
       } else {
-        const model = modelName(s), llm = this.node(s.service, 'llm:' + model, model, t0);
+        const model = modelName(s), llm = this.node(s.service, 'llm:' + model, model, t0, true);
         this.msg(t0, owner, llm, 'call', tokIn(s));
         this.msg(t1, llm, owner, s.error ? 'error' : 'result', tokOut(s));
       }

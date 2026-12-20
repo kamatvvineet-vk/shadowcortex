@@ -15,6 +15,13 @@ export interface ServerOptions { root: string; host?: string; port?: number; rou
 export function startServer({root, host = '127.0.0.1', port = 4777, routes = []}: ServerOptions): Promise<Server> {
   const base = normalize(root + sep);
   const server = createServer(async (req, res) => {
+    // DNS rebinding guard: a hostile site can point its own name at 127.0.0.1, which makes its pages same-origin with
+    // this server. Their requests still carry the hostile name in Host, so only our own loopback names are served.
+    const p = (server.address() as {port?: number} | null)?.port;
+    if (!new Set([`127.0.0.1:${p}`, `localhost:${p}`, `[::1]:${p}`]).has((req.headers.host ?? '').toLowerCase())) {
+      res.writeHead(403, {'content-type': 'text/plain'}).end('unexpected Host header');
+      return;
+    }
     try {
       const url = new URL(req.url ?? '/', 'http://localhost');
       if (url.pathname === '/') { res.writeHead(302, {location: '/web/'}); res.end(); return; }

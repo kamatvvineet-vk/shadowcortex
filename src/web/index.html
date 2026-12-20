@@ -40,7 +40,8 @@
       <button class="btn on" id="brain" title="Brain view: place nodes in regions by what they do">Brain</button>
       <span class="ctl" id="simCtl2"><label class="chk"><input type="checkbox" id="fail" checked> Failures</label>
       <button class="btn" id="regen">New swarm</button></span>
-      <button class="btn" id="export">Export log</button>
+      <button class="btn" id="exportReplay" title="Save this run as one HTML file that replays offline. You review what it contains first.">Export replay</button>
+      <button class="btn" id="export" title="Raw JSON with real file paths, project names, session id prefix and hashes. Not for sharing.">Export raw log</button>
     </div>
   </footer>
 
@@ -59,6 +60,17 @@
       <div class="body"><div class="hint" style="margin-bottom:6px">Same file, re-read by different agents who don't share memory.</div><ul class="list" id="resList"></ul></div></details>
   </aside>
 </div>
+<dialog id="exportDlg" aria-labelledby="expTitle">
+  <h2 id="expTitle">Export replay</h2>
+  <p class="hint">One HTML file that replays this run offline. Names are shown and content is not: no prompts, replies, tool inputs or times of day. Tick what you are happy to share.</p>
+  <label class="chk"><input type="checkbox" id="expFiles"> Real file names</label>
+  <label class="chk"><input type="checkbox" id="expProjects"> Real project and app names</label>
+  <label class="chk"><input type="checkbox" id="expTasks"> Subagent task labels (written by the model)</label>
+  <p class="hint">The file will contain these names:</p>
+  <div id="expNames"></div>
+  <p class="hint" id="expMsg" role="alert"></p>
+  <div class="row"><button class="btn primary" id="expSave">Save replay</button><button class="btn" id="expCancel">Cancel</button></div>
+</dialog>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

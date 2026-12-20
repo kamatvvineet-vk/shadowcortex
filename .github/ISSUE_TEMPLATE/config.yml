@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/kamatvvineet-vk/shadowcortex/blob/main/SECURITY.md
+    about: Please email instead of opening a public issue.

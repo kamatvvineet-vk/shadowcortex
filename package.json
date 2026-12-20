@@ -7,7 +7,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "bin": {
     "shadowcortex": "dist/daemon/cli.js"
@@ -16,7 +16,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p . && node scripts/copy-static.ts",
+    "build": "tsc -p . && node scripts/copy-static.ts && node scripts/build-replay.ts",
     "typecheck": "tsc -p . --noEmit",
     "test": "node --test \"test/**/*.test.ts\"",
     "start": "npm run build && node dist/daemon/cli.js",

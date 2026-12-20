@@ -28,6 +28,15 @@
 3. **Shadow guarantees.** Sources must be out-of-band, read-only, fail-open and private by default.
 4. **Core is pure.** `src/core` has no Node or DOM imports, so the same detectors run in the daemon and the browser.
 
+## Replay export
+
+`core/share.ts` (`shareTrace`) reduces a trace to a shareable one with an allow-list and stable renamings. The build
+step `scripts/build-replay.ts` turns the compiled viewer into `dist/web/replay.html`: each ES module becomes a base64
+`data:` URL in an inline import map (browsers won't load separate modules from `file://`), CSS is inlined, and a
+content security policy blocks all fetches and resource loads (the file has no links to follow). `web/export.ts` fills the template's data slot (`fillTemplate`) with the
+reduced trace. The viewer starts in replay mode when that slot is filled. A single OpenTelemetry run is served by
+`GET /api/otel/run?id=` from the latest 200 runs kept in memory (`OtelLive.runTrace`).
+
 ## Roadmap
 
 | Step | What | Status |

@@ -9,6 +9,7 @@ const pct = (x: number) => (100 * x).toFixed(0) + '%';
 const date = (t: number) => new Date(t).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit'});
 const bar = (v: number, max: number) => `<div class="bar"><i style="width:${max ? Math.max(1, 100 * v / max) : 0}%"></i></div>`;
 const steps = (path: string[], hub: string | null) => `<div class="steps">${path.map(s => `<span class="step">${esc(s)}</span>`).join('<span class="arrow">→</span>') || '<span class="muted">(no steps)</span>'}${hub ? `<span class="muted">&nbsp;via ${esc(hub)}</span>` : ''}</div>`;
+const open = (id: string) => `<a href="./?session=${encodeURIComponent('otel:' + id)}" title="Replay this run on its own">Open</a>`;
 const FLAG: Record<Flag, string> = {cost: 'costly', slow: 'slow', 'rare-route': 'unusual route', error: 'error', 'retry-loop': 'retry loop', revisits: 'revisits'};
 
 function table<T>(rows: T[], cols: [string, (r: T) => string, ('n' | 'w' | '')?][], tip?: (r: T) => string): string {
@@ -49,7 +50,7 @@ function render(r: RunsReport) {
   $('#outliers').innerHTML = r.outliers.length ? table(r.outliers.slice(0, 30), [
     ['When', o => date(o.start)], ['Route', o => `<span class="muted">${esc(o.routeKey)}</span>`],
     ['Why', o => o.flags.map(f => `<span class="tag" title="${esc(f.detail)}">${esc(FLAG[f.flag])}</span>`).join(' ')],
-    ['Tokens', o => num(o.tokens), 'n'], ['Duration', o => secs(o.durationMs), 'n'],
+    ['Tokens', o => num(o.tokens), 'n'], ['Duration', o => secs(o.durationMs), 'n'], ['', o => open(o.id)],
   ], o => o.flags.map(f => f.detail).join('\n')) : '<div class="empty">None. Runs look consistent with each other.</div>';
 
   const rMax = Math.max(1, ...r.routes.map(x => x.runs));
@@ -75,6 +76,7 @@ function render(r: RunsReport) {
     ['Tokens', x => num(x.tokensIn + x.tokensOut), 'n'], ['Time', x => secs(x.durationMs), 'n'],
     ['Calls', x => `${x.llmCalls} model · ${x.toolCalls} tool`, 'n'],
     ['', x => flagged.get(x.id)?.flags.map(f => `<span class="tag" title="${esc(f.detail)}">${esc(FLAG[f.flag])}</span>`).join(' ') ?? ''],
+    ['', x => open(x.id)],
   ]);
 }
 

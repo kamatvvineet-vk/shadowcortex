@@ -1,38 +1,67 @@
 # shadowcortex
 
-A shadow observer for multi-agent systems. It shows agent activity as a living brain you can replay, finds failure
-patterns, and mines recurring habits. It never touches the system it watches: it only reads what that system
-already writes.
+**See your agents think, without touching them.**
 
-> **Status: early.** Works on Claude Code sessions (live, read-only) and on simulated swarms of 1k–5k agents.
-> OpenTelemetry is next. See [docs/architecture.md](docs/architecture.md).
+shadowcortex reads the logs and traces your AI agents already write (Claude Code sessions, and any app instrumented
+with OpenTelemetry, such as LangGraph, the OpenAI Agents SDK or CrewAI) and replays each run as a living brain. It
+flags what went wrong (retry loops, runaway spawning, stalls, agents looping messages), shows where the time and
+tokens went, and suggests fixes for you to apply.
 
-## What it does
+- **Nothing to install in your agents.** It only reads what they already write, and never writes back.
+- **Local and content-free.** It serves on `127.0.0.1` only and keeps names, counts and timings: never prompts,
+  responses or file contents. No telemetry.
+- **No runtime dependencies.** Node.js and a browser.
 
-- **Brain view.** Agents are neurons and messages are impulses. Connections get thicker with traffic and fade
-  over time. You can scrub, replay, or watch live.
-- **Click to trace.** Trace back (who could have influenced this agent, in time order), trace forward, lineage,
-  neighbours, and the shortest path between two agents.
-- **Failure detectors:**
-  - runaway spawning;
-  - seizures, where two agents loop messages back and forth;
-  - stalls, where an agent goes silent after receiving work;
-  - duplicate work.
-- **Habit mining.** Finds recurring multi-agent episodes without being told the templates. Exact or
-  similarity-based matching, plus a cross-run library that separates habits every swarm forms from local quirks.
-- **Renderers.** WebGL2 with a Canvas 2D fallback. About 1.5 ms per frame at 5,000 agents on an Apple M4.
+<!-- demo video goes here: drag the file into the editor on github.com -->
+
+> **Status: early (0.1).** Verified on Claude Code sessions (live and replay) and on real LangGraph, OpenAI Agents
+> SDK and CrewAI apps over OpenTelemetry. Not on npm yet, so run it from source for now. See
+> [docs/architecture.md](docs/architecture.md).
 
 ## Quick start
 
-Requires Node.js 24+.
+Requires Node.js 22 or newer.
 
 ```sh
+git clone https://github.com/kamatvvineet-vk/shadowcortex && cd shadowcortex
 npm install
 npm start            # builds, then serves http://127.0.0.1:4777/
-npm test             # core analyzer tests
 ```
 
-The server binds to `127.0.0.1` only.
+Open the URL and pick a source from the menu in the footer: a Claude Code session, **OpenTelemetry → Live traces**,
+or **Simulated swarm** to try it without any agents (1,000–5,000 simulated agents).
+
+No agent runs of your own yet? With the server running, `npm run otel-demo` in a second terminal sends a batch of
+made-up runs, some with a coder stuck in a retry loop. No API key needed. Open **Runs** to see them.
+
+## What it does
+
+- **Brain view.** Agents, tools and files sit in brain regions by what they do; messages travel as impulses along
+  curved pathways that thicken and turn gold with use, and fade when unused. Scrub, replay or watch live.
+- **Failure detection.** Retry loops (the same failing call again and again with nothing changed in between),
+  runaway spawning, stalls (an agent goes silent after receiving work), "seizures" (two agents looping messages
+  back and forth), duplicate work and files re-read over and over. Optional desktop or webhook alerts.
+- **Shareable replays.** Save one run as a single HTML file that plays offline, after reviewing every name in it.
+- **Click to trace.** Trace back (who could have influenced this agent, in time order), trace forward, lineage,
+  neighbours, and the shortest path between two agents.
+- **Runs and reports.** For agent apps: the usual routes, cost per agent and runs that stand out. For Claude Code: a
+  cross-session report of tokens, tool failures, retry loops and recurring tool-sequence habits.
+- **Suggested fixes.** Each comes with the evidence behind it and a snippet to copy (a CLAUDE.md rule, a hook, a
+  cheaper routing step). Nothing is applied for you.
+- **Habit mining.** Finds recurring multi-agent episodes without being told what to look for.
+- **Fast.** WebGL2 with a Canvas 2D fallback; about 1.5 ms per frame at 5,000 agents on an Apple M4.
+
+## How it compares
+
+There are good tools in this space. This is how shadowcortex differs, as far as we can tell (December 2026;
+corrections welcome):
+
+| Tool | What it does | How shadowcortex differs |
+|---|---|---|
+| [Agent-Blackbox](https://github.com/TaewoooPark/Agent-Blackbox), [agent-blackbox](https://github.com/melgoldstein/agent-blackbox) | Local "flight recorders" for coding agents and AI workflows: record and replay runs; Agent-Blackbox also writes fixes into AGENTS.md | Reads logs the agent already writes instead of recording, and never writes to the agent's files; also covers OpenTelemetry frameworks |
+| [agent-fmri](https://github.com/maciejszulia/agent-fmri) | fMRI-style live view of Claude Code sessions | Similar brain idea; adds OpenTelemetry sources, failure detectors, run analysis and suggested fixes |
+| Claude Code hook dashboards (e.g. [agents-observe](https://github.com/simple10/agents-observe), [claude-code-hooks-multi-agent-observability](https://github.com/disler/claude-code-hooks-multi-agent-observability)) | Live dashboards fed by hooks you add to Claude Code | No hooks or setup in the agent; works on past sessions too; not limited to Claude Code |
+| Langfuse, LangSmith, Arize Phoenix | Full LLM observability platforms (tracing, evaluation, prompt management), hosted or self-hosted | Much smaller in scope: one local command, no prompts or responses stored, no evaluation or prompt tooling |
 
 ### Watching Claude Code
 
@@ -112,14 +141,14 @@ Completed runs are kept in `~/.shadowcortex/otel/` (content-free spans, owner-on
 - **Runs that stand out** compared with others on the same route: much more costly or slower, an unusual route,
   errors, retry loops, or a worker handed the task 3+ times.
 
-### Suggested fixes and lessons for agents
+### Suggested fixes
 
 The Report and Runs pages list **suggested fixes** with the evidence behind each: pin facts from files that keep
 getting re-read, a CLAUDE.md rule against re-running a failing command, a hook that runs your checks after edits,
 cheaper routing for a costly supervisor, a fixed pipeline for a dominant route, a retry rule for workers that loop.
 Each comes with a snippet to copy. Nothing is applied for you.
 
-Agents can also look these lessons up themselves through a read-only **MCP server**:
+**Optional, experimental:** agents can look the same lessons up through a read-only **MCP server**:
 
 ```sh
 claude mcp add shadowcortex-lessons -- node /path/to/shadowcortex/dist/daemon/cli.js mcp
@@ -147,7 +176,7 @@ names off this machine.
 ### Cross-session report
 
 ```sh
-npx shadowcortex report          # summary in the terminal
+node dist/daemon/cli.js report   # summary in the terminal (run `npm run build` first)
 ```
 
 Or open **Report** in the viewer (`/web/report.html`). It covers every local session: active time, token usage by
@@ -159,6 +188,24 @@ The report is built on your machine from metadata only (no prompts, replies or f
 `~/.shadowcortex/report.json` with owner-only permissions, outside any repository. It contains your local paths and
 project names, so don't commit or share it.
 
+### Shareable replay
+
+Open one session, one OpenTelemetry run (**Open** on the Runs page) or the simulator, then **Export replay**. A dialog
+lists every name the file will contain before anything is saved, and `shadowcortex-replay.html` is one file that
+replays offline in a browser, with no server. Its content security policy blocks all fetches and resource loads, and
+the file has no links to follow.
+
+- **Shown:** agent, role, tool and model names, event kinds, token counts, relative times, and the same anomalies
+  and habits as the original.
+- **Hidden unless you tick them:** file names (shown as `file 1`, `file 2`), project and app names, and subagent
+  task labels. Session id prefixes, wall-clock times and the request fingerprints are always dropped; fingerprints
+  are renumbered, so retry loops are still found.
+- **Not hidden:** agent, tool and model names are free text set by your apps and can name a client or product. Read
+  the list in the dialog. Timing and token patterns remain.
+
+**Export raw log** is the old JSON export. It keeps real paths and project names and is not for sharing.
+Checked in Chrome from `file://`; Firefox and Safari have not been tested.
+
 ### Viewer URL parameters
 
 | Param | Example | Meaning |
@@ -169,11 +216,12 @@ project names, so don't commit or share it.
 | `t` | `t=30` | jump to 30 s (runs the layout synchronously; useful for screenshots) |
 | `sel`, `mode`, `hops` | `sel=6&mode=back&hops=3` | select an agent and trace it |
 | `motif` | `motif=1` | highlight a habit |
+| `speed` | `speed=4` | start at this playback speed (0.5–32; default 2×, or 8× for Claude Code sessions) |
 | `gl` | `gl=0` | force Canvas 2D |
 | `fuzzy` | `fuzzy=0` | exact habit matching |
 | `bench` | `bench=1` | time both renderers at the busiest moment |
-| `session` | `session=recent` | open a Claude Code session by id, or `recent` |
-| `brain` | `brain=1` / `brain=0` | start with the brain view on / off (any source) |
+| `session` | `session=recent` | open a Claude Code session by id, `recent`, `otel` (live traces) or `otel:<traceId>` (one run) |
+| `brain` | `brain=1` / `brain=0` | start with the brain view on / off (any source; in a replay file it overrides the saved setting) |
 
 Keys: `Space` play/pause · `←/→` ±2 s · `F` fit · `H` habit pathways · `Esc` clear selection.
 
@@ -186,18 +234,25 @@ src/
     detectors.ts   failure-pattern detectors
     habits.ts      habit mining, similarity matching, cross-run library
     analyze.ts     runs all analyzers → replayable timeline
+    share.ts       reduces a trace to what may be shared (replay export)
     simulate.ts    demo data: orchestrated and leaderless swarms
   web/         the viewer (browser)
     main.ts        app: loading, panels, interaction, deep links
     model.ts       loaded trace + replay state (a fold over the timeline)
-    layout.ts      force layout
+    layout.ts      force and brain layouts; brain.ts maps nodes to regions
     trace.ts       click-to-trace queries
     render/        backend interface, WebGL2 and Canvas 2D backends
+    export.ts      replay export: review dialog, fills the single-file template
+    report.*, runs.*, suggestions.ts   the Report and Runs pages
   sources/     adapters that turn a real system's logs into the event format
-    claude-code/   convert.ts (pure), files.ts (discovery + tailing), live.ts (shared live sessions)
-  daemon/      local server: viewer + /api/claude/* (session list, Server-Sent Events stream)
+    claude-code/   session logs: convert, discover and tail, live sessions, cross-session report
+    otel/          OTLP receiver: decode + allow-list, convert, run store, run analysis
+    suggest.ts     suggested-fix rules
+  daemon/      local server: viewer, /api/claude/*, /v1/traces, runs, alerts, report CLI, MCP server
+scripts/       build steps: copy-static, build-replay (single-file template), privacy check, demos
 test/          node:test suites
 docs/          architecture, event format, concept notes
+examples/      LangGraph, OpenAI Agents SDK and CrewAI demo apps (Claude Haiku, fake tools)
 prototypes/    the original single-file prototypes, kept for reference
 ```
 
@@ -206,6 +261,15 @@ prototypes/    the original single-file prototypes, kept for reference
 Anything that observes a real system must be **out-of-band** (never in the request path), **read-only**,
 **fail-open** (if it breaks or falls behind, the system is unaffected; data is dropped, never blocked on), and
 **private by default** (metadata such as who, when and token counts; no prompt or file contents unless opted in).
+
+## Contributing
+
+Bug reports, ideas and new sources are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and please never attach
+real session logs to an issue. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+
+## Contact
+
+Questions, ideas or bug reports: open an issue, or email kamatvvineet@gmail.com. To report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 ## License
 

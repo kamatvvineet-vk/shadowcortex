@@ -1,0 +1,36 @@
+name: Bug report
+description: Something is broken or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't attach real session logs, traces or an **Export raw log** file. They can contain file paths, project names and client names.
+        Security problem? Email the address in [SECURITY.md](https://github.com/kamatvvineet-vk/shadowcortex/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can, reproduce it with the simulator or `npm run otel-demo`.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options: [Claude Code, OpenTelemetry, Simulator, Exported replay, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Versions
+      description: shadowcortex version or commit, Node.js, operating system and browser. For OpenTelemetry, also the framework.
+    validations:
+      required: true

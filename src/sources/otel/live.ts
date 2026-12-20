@@ -5,12 +5,15 @@ import {OtelConverter, TraceBuffer, type OtelOptions} from './convert.ts';
 import {buildRunsReport, summarizeRun, type Outlier, type RunSummary, type RunsReport} from './runs.ts';
 import type {OtelStore} from './store.ts';
 import type {Span} from './otlp.ts';
+import type {Trace} from '../../core/index.ts';
 
 export type Send = (event: 'snapshot' | 'append', data: unknown) => void;
-const TICK_MS = 250, MAX_RUNS = 20_000;
+const TICK_MS = 250, MAX_RUNS = 20_000, KEEP_SPANS = 200; // runs whose spans stay in memory so one can be opened alone
 
 export class OtelLive {
   private conv: OtelConverter;
+  private convOpts: OtelOptions;
+  private recent = new Map<string, Span[]>(); // traceId -> scrubbed spans, oldest first
   private buf: TraceBuffer;
   private clients = new Set<Send>();
   private timer: NodeJS.Timeout;
@@ -24,6 +27,7 @@ export class OtelLive {
   /** onRun: called for each newly received run (not for restored history) with the flags it earned, if any. */
   constructor(opts: OtelOptions & {idleMs?: number; store?: OtelStore; onRun?: (run: RunSummary, flags: Outlier['flags']) => void} = {}) {
     this.onRun = opts.onRun;
+    this.convOpts = {maxGap: opts.maxGap};
     this.conv = new OtelConverter(opts);
     this.buf = new TraceBuffer(opts.idleMs);
     this.store = opts.store;
@@ -49,6 +53,7 @@ export class OtelLive {
   private accept(spans: Span[], save: boolean) {
     try { this.conv.pushTrace(spans); } catch (e) { console.warn(`[otel] skipped a trace: ${(e as Error).message}`); return; } // fail-open
     const run = summarizeRun(spans);
+    if (run) { this.recent.delete(run.id); this.recent.set(run.id, spans); if (this.recent.size > KEEP_SPANS) this.recent.delete(this.recent.keys().next().value!); }
     if (run) { this.runs.push(run); if (this.runs.length > MAX_RUNS) this.runs.shift(); this.report = null; }
     if (save && run) void this.store?.save(spans); // traces with no agents (e.g. bare SDK spans) are not kept
     if (save && run && this.onRun) {
@@ -74,6 +79,11 @@ export class OtelLive {
     send('snapshot', this.conv.snapshot());
     this.clients.add(send);
     return () => { this.clients.delete(send); };
+  }
+  /** One received run on its own (only the latest KEEP_SPANS runs are kept), or null. Does not touch the live stream. */
+  runTrace(id: string): Trace | null {
+    const spans = this.recent.get(id); if (!spans) return null;
+    try { const c = new OtelConverter(this.convOpts); c.pushTrace(spans); return c.snapshot(); } catch { return null; }
   }
   async runsReport(): Promise<RunsReport> { await this.ready; return this.report ??= buildRunsReport(this.runs); }
   status() {

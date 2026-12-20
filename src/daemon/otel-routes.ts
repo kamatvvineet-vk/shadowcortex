@@ -3,6 +3,7 @@
 //                               OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:<port>
 //   GET  /api/otel/live      -> Server-Sent Events: one 'snapshot', then 'append' batches
 //   GET  /api/otel/status    -> counters (spans received, traces converted, pending, late, runs, store)
+//   GET  /api/otel/run?id=<traceId> -> one received run as a Trace (404 if unknown or no longer kept)
 //   GET  /api/otel/runs      -> run-level report: routes, per-agent cost, runs that stand out
 // Requests from web pages (anything with an Origin header from another site) are refused, so a page open in your
 // browser cannot inject spans. Real exporters don't send Origin.
@@ -44,6 +45,13 @@ export function otelRoutes(live: OtelLive, port: number): Route {
       } catch (e) {
         res.writeHead(400, {'content-type': 'text/plain'}).end(`could not decode OTLP payload: ${(e as Error).message}`);
       }
+      return true;
+    }
+    if (url.pathname === '/api/otel/run') {
+      await live.ready;
+      const trace = live.runTrace(url.searchParams.get('id') ?? '');
+      if (!trace) res.writeHead(404, {'content-type': 'text/plain'}).end('unknown run');
+      else res.writeHead(200, {'content-type': 'application/json', 'cache-control': 'no-store'}).end(JSON.stringify(trace));
       return true;
     }
     if (url.pathname === '/api/otel/runs') {

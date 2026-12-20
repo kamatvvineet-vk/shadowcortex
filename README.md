@@ -12,6 +12,10 @@ tokens went, and suggests fixes for you to apply.
   responses or file contents. No telemetry.
 - **No runtime dependencies.** Node.js and a browser.
 
+**Try it in your browser, nothing to install:**
+[watch a real LangGraph run](https://kamatvvineet-vk.github.io/demo/langgraph-run.html) with a coder caught in a retry
+loop, or [explore 5,000 simulated agents](https://kamatvvineet-vk.github.io/demo/web/?n=5000&brain=1).
+
 https://github.com/user-attachments/assets/396f53a5-7901-40dd-80b4-29cb7cbffeed
 
 > **Status: early (0.1).** Verified on Claude Code sessions (live and replay) and on real LangGraph, OpenAI Agents

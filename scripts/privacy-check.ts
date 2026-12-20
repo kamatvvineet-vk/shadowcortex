@@ -25,7 +25,8 @@ const local = !process.env.CI;
 const checks: {name: string; re: RegExp; ok?: (m: string) => boolean}[] = [
   ...(local ? [{name: 'home path', re: new RegExp(esc(home), 'g')}, {name: 'username', re: new RegExp(`\\b${esc(user)}\\b`, 'gi')}] : []),
   {name: 'email', re: /[\w.+-]+@[\w-]+\.[\w.-]+/g, ok: m => ALLOWED_EMAILS.test(m) || publicContacts.has(m.toLowerCase().replace(/\.+$/, '')) || /\.(ts|js|json|md|html|css)$/.test(m)},
-  {name: 'session-like id', re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, ok: fakeUuid},
+  // the look-behind skips files uploaded to GitHub (e.g. the README video): their public links contain a UUID
+  {name: 'session-like id', re: /(?<!github\.com\/user-attachments\/assets\/)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, ok: fakeUuid},
   {name: 'temp/scratch path', re: /\/private\/tmp\/|\/tmp\/claude|scratchpad\//g},
   {name: 'secret', re: /sk-ant-[\w-]{10,}|\bsk-[A-Za-z0-9]{32,}|ghp_[A-Za-z0-9]{30,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[\w-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/g},
   ...extra.map(t => ({name: `private term "${t}"`, re: new RegExp(esc(t), 'gi')})),

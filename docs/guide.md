@@ -98,7 +98,7 @@ Each comes with a snippet to copy. Nothing is applied for you.
 **Optional, experimental:** agents can look the same lessons up through a read-only **MCP server**:
 
 ```sh
-claude mcp add shadowcortex-lessons -- node /path/to/shadowcortex/dist/daemon/cli.js mcp
+claude mcp add shadowcortex-lessons -- npx -y shadowcortex mcp
 ```
 
 Tools: `pitfalls` (known pitfalls and fixes for a project or app), `past_runs` (usual routes, cost, failure rates and
@@ -123,7 +123,7 @@ names off this machine.
 ## Cross-session report
 
 ```sh
-node dist/daemon/cli.js report   # summary in the terminal (run `npm run build` first)
+npx shadowcortex report          # summary in the terminal
 ```
 
 Or open **Report** in the viewer (`/web/report.html`). It covers every local session: active time, token usage by

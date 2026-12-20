@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/396f53a5-7901-40dd-80b4-29cb7cbffeed
 
 
 > **Status: early (0.1).** Verified on Claude Code sessions (live and replay) and on real LangGraph, OpenAI Agents
-> SDK and CrewAI apps over OpenTelemetry. Not on npm yet, so run it from source for now. See
+> SDK and CrewAI apps over OpenTelemetry. See
 > [docs/architecture.md](docs/architecture.md).
 
 ## Quick start
@@ -27,16 +27,20 @@ https://github.com/user-attachments/assets/396f53a5-7901-40dd-80b4-29cb7cbffeed
 Requires Node.js 22 or newer.
 
 ```sh
-git clone https://github.com/kamatvvineet-vk/shadowcortex && cd shadowcortex
-npm install
-npm start            # builds, then serves http://127.0.0.1:4777/
+npx shadowcortex     # serves http://127.0.0.1:4777/
 ```
 
 Open the URL and pick a source from the menu in the footer: a Claude Code session, **OpenTelemetry → Live traces**,
 or **Simulated swarm** to try it without any agents (1,000–5,000 simulated agents).
 
-No agent runs of your own yet? With the server running, `npm run otel-demo` in a second terminal sends a batch of
-made-up runs, some with a coder stuck in a retry loop. No API key needed. Open **Runs** to see them.
+To run it from source, which also gives you the demo apps:
+
+```sh
+git clone https://github.com/kamatvvineet-vk/shadowcortex && cd shadowcortex
+npm install
+npm start            # builds, then serves the same address
+npm run otel-demo    # in a second terminal: sends made-up runs, some stuck in a retry loop (no API key needed)
+```
 
 ## What it does
 

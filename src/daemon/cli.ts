@@ -42,7 +42,8 @@ if (values.help) {
 
 Serves the shadowcortex viewer on http://127.0.0.1:<port>/ (loopback only) and streams Claude Code
 sessions to it. Session logs are only ever read, never modified. Also receives OpenTelemetry traces
-from agent frameworks at http://127.0.0.1:<port>/v1/traces (OTLP/HTTP; kept in memory only).
+from agent frameworks at http://127.0.0.1:<port>/v1/traces (OTLP/HTTP). Completed runs are
+stored locally without content for 14 days; see --otel-retention and --no-otel-store.
 
 'report' summarises every local session (tokens, tools, habits, retry loops, re-read files) and saves it
 to ${defaultReportPath()} (owner-only). Metadata only: no prompts, replies or file contents.

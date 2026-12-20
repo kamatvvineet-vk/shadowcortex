@@ -1,11 +1,30 @@
 {
   "name": "shadowcortex",
   "version": "0.1.0",
-  "description": "Shadow observer for multi-agent systems: replays agent activity as a living brain, detects failure patterns and mines recurring habits, without touching the system it watches.",
+  "description": "See your agents think, without touching them: replays Claude Code sessions and OpenTelemetry agent runs as a living brain, detects failure patterns and suggests fixes. Local and read-only.",
   "license": "MIT",
   "author": "Vineet Kamat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kamatvvineet-vk/shadowcortex.git"
+  },
+  "homepage": "https://github.com/kamatvvineet-vk/shadowcortex#readme",
+  "bugs": {
+    "url": "https://github.com/kamatvvineet-vk/shadowcortex/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "observability",
+    "opentelemetry",
+    "claude-code",
+    "langgraph",
+    "crewai",
+    "openai-agents",
+    "multi-agent",
+    "tracing",
+    "visualization"
+  ],
   "type": "module",
-  "private": true,
   "engines": {
     "node": ">=22"
   },
@@ -13,7 +32,8 @@
     "shadowcortex": "dist/daemon/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.map"
   ],
   "scripts": {
     "build": "tsc -p . && node scripts/copy-static.ts && node scripts/build-replay.ts",
@@ -22,7 +42,8 @@
     "start": "npm run build && node dist/daemon/cli.js",
     "dev": "tsc -p . --watch",
     "privacy": "node scripts/privacy-check.ts",
-    "otel-demo": "node scripts/otel-demo.ts"
+    "otel-demo": "node scripts/otel-demo.ts",
+    "prepack": "node --input-type=module -e \"import {rmSync} from 'node:fs'; rmSync('dist', {recursive: true, force: true})\" && npm run build"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

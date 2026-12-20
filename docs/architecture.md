@@ -28,6 +28,12 @@
 3. **Shadow guarantees.** Sources must be out-of-band, read-only, fail-open and private by default.
 4. **Core is pure.** `src/core` has no Node or DOM imports, so the same detectors run in the daemon and the browser.
 
+## Design rules for sources
+
+Anything that observes a real system must be **out-of-band** (never in the request path), **read-only**,
+**fail-open** (if it breaks or falls behind, the system is unaffected; data is dropped, never blocked on), and
+**private by default** (metadata such as who, when and token counts; no prompt or file contents unless opted in).
+
 ## Replay export
 
 `core/share.ts` (`shareTrace`) reduces a trace to a shareable one with an allow-list and stable renamings. The build
@@ -36,6 +42,37 @@ step `scripts/build-replay.ts` turns the compiled viewer into `dist/web/replay.h
 content security policy blocks all fetches and resource loads (the file has no links to follow). `web/export.ts` fills the template's data slot (`fillTemplate`) with the
 reduced trace. The viewer starts in replay mode when that slot is filled. A single OpenTelemetry run is served by
 `GET /api/otel/run?id=` from the latest 200 runs kept in memory (`OtelLive.runTrace`).
+
+## Project layout
+
+```
+src/
+  core/        pure TypeScript, no Node or DOM dependencies; runs in the daemon and the browser
+    events.ts      the shared event format every source converts into
+    detectors.ts   failure-pattern detectors
+    habits.ts      habit mining, similarity matching, cross-run library
+    analyze.ts     runs all analyzers → replayable timeline
+    share.ts       reduces a trace to what may be shared (replay export)
+    simulate.ts    demo data: orchestrated and leaderless swarms
+  web/         the viewer (browser)
+    main.ts        app: loading, panels, interaction, deep links
+    model.ts       loaded trace + replay state (a fold over the timeline)
+    layout.ts      force and brain layouts; brain.ts maps nodes to regions
+    trace.ts       click-to-trace queries
+    render/        backend interface, WebGL2 and Canvas 2D backends
+    export.ts      replay export: review dialog, fills the single-file template
+    report.*, runs.*, suggestions.ts   the Report and Runs pages
+  sources/     adapters that turn a real system's logs into the event format
+    claude-code/   session logs: convert, discover and tail, live sessions, cross-session report
+    otel/          OTLP receiver: decode + allow-list, convert, run store, run analysis
+    suggest.ts     suggested-fix rules
+  daemon/      local server: viewer, /api/claude/*, /v1/traces, runs, alerts, report CLI, MCP server
+scripts/       build steps: copy-static, build-replay (single-file template), privacy check, demos
+test/          node:test suites
+docs/          architecture, event format, concept notes
+examples/      LangGraph, OpenAI Agents SDK and CrewAI demo apps (Claude Haiku, fake tools)
+prototypes/    the original single-file prototypes, kept for reference
+```
 
 ## Roadmap
 

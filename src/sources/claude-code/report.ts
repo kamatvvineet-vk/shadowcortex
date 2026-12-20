@@ -2,7 +2,7 @@
 // re-read, where retry loops happen, and which tool sequences repeat across turns ("habits").
 //
 // Same privacy rules as the converter: it keeps tool names, file paths, counts, token usage and timestamps, and
-// never message content. The output is meant to stay on this machine (see README).
+// never message content. The output is meant to stay on this machine (see docs/guide.md).
 import {readFile} from 'node:fs/promises';
 import {analyze, wallClock} from '../../core/index.ts';
 import {ClaudeCodeConverter, parseLines, type CCRecord, type RecordSource} from './convert.ts';
